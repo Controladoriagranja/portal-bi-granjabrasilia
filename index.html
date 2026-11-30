@@ -11464,10 +11464,17 @@ window.addEventListener('message',function(event){
 
 <script>
 (()=>{const frame=document.getElementById('reportIframe');const buttons=()=>document.querySelectorAll('.report-back-btn,.report-floating-back');
-frame.addEventListener('load',()=>{for(const b of buttons()){b.textContent='← Voltar ao portal';b.onclick=()=>closeModal();}});
+function setOverviewBack(query){
+ const u=new URL('/bi-visao-geral/',location.origin),params=new URLSearchParams(query||'');
+ for(const k of ['visao','ano','mes','periodo']){const v=params.get(k);if(v&&/^[a-z0-9-]+$/.test(v))u.searchParams.set(k,v);}
+ for(const b of buttons()){b.textContent='← Voltar à Visão Geral';b.onclick=()=>{frame.contentWindow.location.href=u.href;};}
+}
+frame.addEventListener('load',()=>{
+ try{const u=new URL(frame.contentWindow.location.href);if(u.origin===location.origin&&u.pathname==='/bi-visao-geral/indicador.html'){setOverviewBack(u.searchParams.get('retorno'));return;}}catch(_){}
+ for(const b of buttons()){b.textContent='← Voltar ao portal';b.onclick=()=>closeModal();}
+});
 window.addEventListener('message',e=>{if(e.source!==frame.contentWindow||e.origin!==location.origin||e.data?.type!=='bi:overview-return')return;
-const u=new URL('/bi-visao-geral/?v=20261130-custos-4',location.origin),params=new URLSearchParams(e.data.query||'');for(const k of ['visao','ano','mes','periodo']){const v=params.get(k);if(v&&/^[a-z0-9-]+$/.test(v))u.searchParams.set(k,v);}
-for(const b of buttons()){b.textContent='← Voltar à Visão Geral';b.onclick=()=>{frame.contentWindow.location.href=u.href;};}
+setOverviewBack(e.data.query);
 });})();
 </script>
 </body>
