@@ -11,6 +11,8 @@ class Rules(unittest.TestCase):
   r=prepare([row(),row(cte='31')]);self.assertTrue(all(x['duplicidade'] for x in r))
  def test_repeated_cte_and_distinct_invoices(self):
   self.assertFalse(any(r['duplicidade'] for r in prepare([row(),row(),row(nota='51')])))
+ def test_numeric_identifiers_and_zero_value(self):
+  r=prepare([row(),row(cte='0030.0',frete_total='0',updated='2026-12-04T10:00:00')]);self.assertEqual(len(r),1);self.assertFalse(r[0]['duplicidade']);self.assertEqual(r[0]['frete_total'],0)
  def test_statuses(self):
   for data,expected in [(row(cte='-',titulo='-'),'Pendente de lançamento'),(row(),'Pendente de pagamento'),(row(titulo='-'),'Cadastro incompleto')]:
    self.assertEqual(prepare([data])[0]['situacao'],expected)

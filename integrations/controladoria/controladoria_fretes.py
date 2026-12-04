@@ -2,8 +2,6 @@
 from collections import defaultdict
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from threading import Lock
-from time import monotonic
 import json, re
 from urllib.request import Request as HttpRequest
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -12,18 +10,21 @@ from comercial_acesso import identity, OPENER, CENTRAL
 
 UNITS={'10':'Ave Nova','111':'Real Alimentos','180':'CD Ribeirão das Neves'}
 SITUATIONS=['Pendente de lançamento','Pendente de pagamento','Cadastro incompleto','Ausente na última consulta','Outros status']
-_cache={'at':0,'version':None,'rows':[],'updated':None}
-_lock=Lock()
 
 def clean(value):
     value=str(value or '').strip()
     return '' if value in {'-','—','0','0.0','nan','None'} else value
 
 def number(value):
-    text=clean(value)
-    if not text:return None
+    text='' if value is None else str(value).strip()
+    if text in {'','-','—','nan','None'}:return None
     try:return float(Decimal(text.replace('.','').replace(',','.')) if ',' in text else Decimal(text))
     except InvalidOperation:return None
+
+def identifier(value):
+    value=clean(value)
+    if re.fullmatch(r'[0-9]+(?:\.0+)?',value):return str(int(Decimal(value)))
+    return value
 
 def day(value):
     try:return date.fromisoformat(str(value)[:10]).isoformat()
@@ -61,7 +62,8 @@ def prepare(raw):
         distinct={};priorities={}
         preferred=max(priority for priority,r in records)
         for priority,r in records:
-            for k in ('cte','titulo','nota','status','romaneio','transportador'):r[k]=clean(r[k])
+            for k in ('cte','titulo','nota','romaneio'):r[k]=identifier(r[k])
+            for k in ('status','transportador'):r[k]=clean(r[k])
             r['status']=r['status'].upper()
             r['data']=day(r['data']);r['vencimento']=day(r['vencimento']);r['pagamento']=day(r['pagamento'])
             r['frete_total']=number(r['frete_total']);r['frete']=number(r['frete'])
@@ -102,17 +104,6 @@ SQL="""WITH latest AS MATERIALIZED (
  AND trim(d.c_resumo_x000d_de_frete_6) ~ '^[0-9]+$'
  AND d.c_data_x000d_de_entrega_1 ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'"""
 
-def dataset(banco):
-    with _lock:
-        if _cache['at'] and monotonic()-_cache['at']<60:return _cache
-        with banco() as c:
-            meta=c.execute("SELECT count(*) n,max(origem_atualizado_em) updated,max(id)::text version FROM controladoria.fretes_coletas").fetchone()
-            if meta['version']!=_cache['version']:
-                rows=prepare(c.execute(SQL).fetchall())
-                _cache.update(rows=rows,version=meta['version'],updated=meta['updated'].isoformat() if meta['updated'] else None)
-        _cache['at']=monotonic()
-        return _cache
-
 async def authorize(request:Request):
     user=await run_in_threadpool(identity,request)
     if user.get('isAdmin') is True or str(user.get('role','')).lower() in {'admin','director'}:return
@@ -131,22 +122,25 @@ async def authorize(request:Request):
 
 def selected(value):return set(filter(None,value.split(',')))
 
-def filter_rows(rows,inicio=None,fim=None,unidade='',situacao='',alerta='',q='',grupo='',transportador=''):
-    result=[];units=selected(unidade);situations=selected(situacao);carriers=selected(transportador)
-    for r in rows:
-        if inicio and r['data']<str(inicio):continue
-        if fim and r['data']>str(fim):continue
-        if units and r['unidade'] not in units:continue
-        if situations and r['situacao'] not in situations:continue
-        if carriers and r['transportador'] not in carriers:continue
-        if alerta=='duplicidade' and not r['duplicidade']:continue
-        if grupo and r['grupo']!=grupo:continue
-        if q and q.casefold() not in ' '.join(str(r[k]) for k in ('oc','resumo','cte','titulo','nota','transportador')).casefold():continue
-        result.append(r)
-    return result
-
 def criar_router_controladoria(banco):
     router=APIRouter(prefix='/api/controladoria',dependencies=[Depends(authorize)],tags=['Controladoria'])
+    @router.get('/fretes/historico')
+    def historico(grupo:str):
+        match=re.fullmatch(r'01\|(10|111|180)\|([0-9]+)\|([0-9]+)',grupo)
+        if not match:raise HTTPException(422,'Grupo inválido.')
+        u,oc,resumo=match.groups()
+        with banco() as c:
+            raw=c.execute(SQL+" AND trim(d.c_ordem_x000d_de_carga_2)=%s AND trim(d.c_resumo_x000d_de_frete_6)=%s ORDER BY d._capturado_em DESC,d._versao_id DESC,d._origem_linha",(oc,resumo)).fetchall()
+        rows=[]
+        for record in raw:
+            if unit(record['source'])!=u:continue
+            r=dict(record)
+            for k in ('cte','titulo','nota','romaneio'):r[k]=identifier(r[k])
+            for k in ('data','vencimento','pagamento'):r[k]=day(r[k])
+            for k in ('frete','frete_total'):r[k]=number(r[k])
+            r.update(oc=oc,resumo=resumo,unidade=u,unidade_nome=UNITS[u],status=clean(r['status']),consulta=r['updated'].isoformat(),situacao='Última exportação' if r['source_current'] else 'Versão histórica',duplicidade=False,ctes_distintos=0)
+            rows.append({k:v for k,v in r.items() if k not in {'source','updated','source_current'}})
+        return {'ok':True,'total':len(rows),'dados':rows}
     @router.get('/fretes')
     def fretes(inicio:date|None=None,fim:date|None=None,unidade:str='',situacao:str='',alerta:str='',q:str='',grupo:str='',transportador:str='',ordenar:str='data',desc:bool=True,pagina:int=1,tamanho:int=200):
         if inicio and fim and inicio>fim:raise HTTPException(422,'Período inválido.')

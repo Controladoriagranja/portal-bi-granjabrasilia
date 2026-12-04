@@ -24,7 +24,7 @@ def run():
  started=time.monotonic()
  with connection(ROOT) as c,c.cursor(cursor_factory=RealDictCursor) as q:
   q.execute(DDL)
-  q.execute('SELECT max(id)::text version,max(origem_atualizado_em) updated FROM controladoria.fretes_coletas');meta=q.fetchone()
+  q.execute('SELECT max(id)::text version,max(origem_atualizado_em) updated FROM controladoria.fretes_coletas');meta=q.fetchone();meta['version']+='-v2'
   q.execute("SELECT versao FROM controladoria.fretes_estado WHERE chave='fretes'");old=q.fetchone()
   if old and old['versao']==meta['version']:return
   q.execute(SQL);rows=prepare(q.fetchall())
