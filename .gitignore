@@ -20,3 +20,5 @@ integrations/zootecnico/entrega/api_zootecnico_atualizada.zip
 integrations/zootecnico/entrega/Acesso_Tecnico_Zootecnico_Anderson.zip
 # Relatórios de conferência de identidades: somente entrega local, sem publicação.
 integrations/zootecnico/carga-local/
+integrations/fabrica_racao/entrega-local/
+integrations/fabrica_racao/carga-local/

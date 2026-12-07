@@ -13,9 +13,13 @@ PERMISSION = "comercial.frete.editar"
 _management_spec = importlib.util.spec_from_file_location('user_management', ROOT / 'api/user_management.py')
 management = importlib.util.module_from_spec(_management_spec)
 _management_spec.loader.exec_module(management)
+_factory_spec = importlib.util.spec_from_file_location('fabrica_access', ROOT / 'api/fabrica_access.py')
+factory = importlib.util.module_from_spec(_factory_spec)
+_factory_spec.loader.exec_module(factory)
 
 
 def functions(path, namespace):
+    namespace.setdefault('fabrica_access', factory)
     tree = ast.parse(path.read_text(encoding="utf-8-sig"))
     for node in tree.body:
         if isinstance(node, ast.FunctionDef):

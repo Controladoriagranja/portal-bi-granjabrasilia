@@ -72,6 +72,58 @@ function basicAuth(user, password) {
 }
 
 
+// Fábrica: exceção individual enviada pela CENTRAL, nunca por parâmetros do cliente.
+const FACTORY_PAGES = ["consumo-racao", "custo-producao", "producao-formula", "diario-fabrica"];
+const FACTORY_ACCESS_PATH = "/api/portal/fabrica_racao/acesso";
+const FACTORY_SAFE_PATHS = new Set([
+  "/api/portal/fabrica_racao/dados/consumo_medio_racao",
+  "/api/portal/fabrica_racao/dados/metas",
+  "/api/portal/fabrica_racao/dados/producao_formula_contexto_bi",
+  "/api/portal/fabrica_racao/dados/producao_formula_realizado_bi",
+  "/api/portal/fabrica_racao/diario"
+]);
+const FACTORY_COST_SOURCES = ["custo_producao_mensal", "movimentacao_materiais", "gastos_detalhes", "gastos_conferencia", "frete_detalhes", "frete_conferencia"];
+function factoryResource(url) {
+  let path;
+  try { path = decodeURIComponent(url.pathname).replace(/\/+$/, ""); } catch (_) { return {related: true, path: ""}; }
+  const source = /(^|\/)(fabrica_racao|fabrica_de_racao|fabrica-racao|fabrica-de-racao)(\/|$)/i;
+  const related = source.test(path) || FACTORY_COST_SOURCES.some(name => path.toLowerCase().includes(name)) ||
+    [...url.searchParams.values()].some(value => /fabrica[_-](de[_-])?racao/i.test(value) || FACTORY_COST_SOURCES.some(name => value.toLowerCase().includes(name)));
+  return {related, path};
+}
+function validFactoryPolicy(policy) {
+  if (policy?.policyVersion !== 1 || typeof policy.costProductionAllowed !== "boolean" || !Array.isArray(policy.pageIds)) return false;
+  const expected = FACTORY_PAGES.filter(page => page !== "custo-producao" || policy.costProductionAllowed);
+  return expected.length === policy.pageIds.length && expected.every(page => policy.pageIds.includes(page));
+}
+async function factoryBodyResource(request) {
+  if (!request.body || !request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) return false;
+  const reader = request.clone().body.getReader();
+  const chunks = []; let size = 0;
+  while (true) {
+    const {done,value} = await reader.read(); if (done) break;
+    size += value.byteLength;
+    if (size > 65536) { reader.cancel().catch(() => {}); throw new Error('Consulta JSON acima do limite seguro de validação.'); }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size); let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk,offset); offset += chunk.byteLength; }
+  const data = JSON.parse(new TextDecoder().decode(bytes));
+  function related(value,depth=0) {
+    if (depth > 20) throw new Error('Consulta JSON inválida.');
+    if (typeof value === 'string') return /fabrica[_-](de[_-])?racao/i.test(value) || FACTORY_COST_SOURCES.some(name => value.toLowerCase().includes(name));
+    if (value && typeof value === 'object') return Object.values(value).some(item => related(item,depth+1));
+    return false;
+  }
+  return related(data);
+}
+function allowedFactoryRequest(url, path, method, policy) {
+  if (policy.costProductionAllowed) return true;
+  if (!['GET','HEAD'].includes(method) || !FACTORY_SAFE_PATHS.has(path)) return false;
+  // Impede selecionar outra fonte por parâmetros de uma rota genérica.
+  return ![...url.searchParams.keys()].some(key => /^(schema|esquema|table|tabela|view|fonte|sql|query|relatorio|endpoint)$/i.test(key));
+}
+
 export default {
   async fetch(request, env) {
 
@@ -245,6 +297,24 @@ export default {
     // --------------------------------
     // CREDENCIAL DA API INTERNA
     // --------------------------------
+
+    const factory = factoryResource(url);
+    if (authData.user.factoryAccess?.costProductionAllowed === false) {
+      try { factory.related = factory.related || await factoryBodyResource(request); }
+      catch (_) { return json({detail:"Não foi possível validar a origem da consulta."},403,origin); }
+    }
+    if (factory.related) {
+      const policy = authData.user.factoryAccess;
+      if (authData.user.userManagementOnly) return json({detail:"Sem acesso aos relatórios."},403,origin);
+      if (!validFactoryPolicy(policy)) return json({detail:"Permissões da Fábrica indisponíveis. Atualize o backend da CENTRAL."},503,origin);
+      if (factory.path === FACTORY_ACCESS_PATH) {
+        if (request.method !== 'GET') return json({detail:"Método não permitido"},405,origin);
+        return json({ok:true,...policy},200,origin);
+      }
+      if (!allowedFactoryRequest(url, factory.path, request.method, policy)) {
+        return json({detail:"Você não possui acesso a Custo Produção ou aos seus detalhamentos."},403,origin);
+      }
+    }
 
     if (
       !env.API_USER ||

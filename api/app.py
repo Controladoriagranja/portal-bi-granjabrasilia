@@ -11,6 +11,7 @@ from forms_import import (reader_config as forms_reader_config, new_context as f
                           prepare_rows as forms_prepare_rows, persist_rows as forms_persist_rows)
 import drive_attachments as forms_drive
 import user_management as user_management
+import fabrica_access
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.wsgi import LimitedStream
 import json
@@ -2347,6 +2348,8 @@ def carregar_portal_data_neon():
                 u.supervisor_code,
                 u.commercial_access,
                 to_jsonb(u)->>'excluido_em' AS deleted_at,
+                EXISTS(SELECT 1 FROM public.usuario_escopos_acesso f WHERE f.usuario_id=u.id
+                       AND f.recurso='fabrica_racao_custo_producao' AND f.escopo='none' AND f.ativo) AS factory_cost_blocked,
                 ARRAY(
                     SELECT op.permissao FROM public.usuario_operacoes op
                     WHERE op.usuario_id = u.id ORDER BY op.permissao
@@ -2395,6 +2398,7 @@ def carregar_portal_data_neon():
                 "deletedAt": r.get("deleted_at"),
                 "reportAccessMode": r["report_access_mode"] or "sector",
                 "pageIds": paginas_por_usuario.get(uid, []),
+                "factoryAccess": fabrica_access.effective(r),
                 "reportIds": relatorios_por_usuario.get(uid, []),
                 "allowUpdates": bool(r["allow_updates"]),
                 "ticketPanelAccess": bool(r["ticket_panel_access"]),
@@ -2856,6 +2860,8 @@ def _usuario_por_token(token):
                 u.role,
                 u.ativo,
                 u.commercial_access,
+                EXISTS(SELECT 1 FROM public.usuario_escopos_acesso f WHERE f.usuario_id=u.id
+                       AND f.recurso='fabrica_racao_custo_producao' AND f.escopo='none' AND f.ativo) AS factory_cost_blocked,
                 ARRAY(
                     SELECT op.permissao FROM public.usuario_operacoes op
                     WHERE op.usuario_id = u.id ORDER BY op.permissao
@@ -2909,6 +2915,7 @@ def _usuario_publico(usuario):
         "ativo": bool(usuario.get("ativo")),
         "isAdmin": _usuario_e_admin(usuario),
         "userManagementOnly": user_management.management_only(usuario),
+        "factoryAccess": fabrica_access.effective(usuario),
         "sessionPreview": usuario.get('session_preview'),
         "dataAccess": {"mode":"none"} if user_management.management_only(usuario) else effective_commercial_access(usuario),
         "commercialAccess": {"mode":"none"} if user_management.management_only(usuario) else effective_commercial_access(usuario),
@@ -2962,6 +2969,8 @@ def api_auth_login():
                     u.role,
                     u.ativo,
                     u.commercial_access,
+                    EXISTS(SELECT 1 FROM public.usuario_escopos_acesso f WHERE f.usuario_id=u.id
+                           AND f.recurso='fabrica_racao_custo_producao' AND f.escopo='none' AND f.ativo) AS factory_cost_blocked,
                     ARRAY(
                         SELECT op.permissao FROM public.usuario_operacoes op
                         WHERE op.usuario_id = u.id ORDER BY op.permissao
