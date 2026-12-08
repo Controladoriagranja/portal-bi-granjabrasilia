@@ -35,7 +35,18 @@ def allowed_request(user, path, method):
     return False
 
 
+def admin_only_report(report):
+    from urllib.parse import urlsplit
+    import unicodedata
+    path=urlsplit(str(report.get('url') or '')).path.lower().rstrip('/')
+    title=''.join(c for c in unicodedata.normalize('NFKD',str(report.get('title') or report.get('titulo') or '')) if not unicodedata.combining(c)).strip().lower()
+    return (path in {'/portal-bi-granjabrasilia/controladoria','/portal-bi-granjabrasilia/controladoria/index.html'}
+            or title == 'conferencia de fretes')
+
+
 def portal_data(data, user):
+    if not is_admin(user):
+        data={**data,'reports':[r for r in data.get('reports',[]) if not admin_only_report(r)]}
     if not management_only(user):
         return data
     # Apenas metadados necessários para gerenciar usuários, sem URLs dos BIs.

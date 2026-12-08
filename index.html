@@ -5833,24 +5833,30 @@ function initPortal() {
 // Visão independente em desenvolvimento; não pertence a um setor.
 const GENERAL_ADMIN_REPORT = Object.freeze({id:-20261113,title:'Visão Geral',desc:'Mapa de calor dos indicadores · Em desenvolvimento · Acesso restrito',sector:'',url:'https://controladoriagranja.github.io/bi-visao-geral/?v=20261130-custos-4'});
 function canAccessGeneralView(u) { return Boolean(u && (['admin', 'director', 'diretor'].includes(u.role))); }
+function isAdminOnlyReport(report) {
+  const title=String(report?.title||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+  let path='';try{path=new URL(report?.url||'',location.href).pathname.toLowerCase().replace(/\/+$/,'');}catch(_){}
+  return title==='conferencia de fretes'||['/portal-bi-granjabrasilia/controladoria','/portal-bi-granjabrasilia/controladoria/index.html'].includes(path);
+}
 function getUserReports() {
   if (isUserManagementOnly()) return [];
   const u = currentUser;
   if (!u) return [];
+  const reports = db.reports.filter(r=>u.role==='admin'||!isAdminOnlyReport(r));
   if (canAccessGeneralView(u)) {
-    const base = u.role === 'admin' || u.role === 'director' ? db.reports : (u.reportAccessMode === 'specific' ? db.reports.filter(r => (u.reportIds || []).map(Number).includes(Number(r.id))) : db.reports.filter(r => (u.sectors || []).includes(r.sector)));
+    const base = u.role === 'admin' || u.role === 'director' ? reports : (u.reportAccessMode === 'specific' ? reports.filter(r => (u.reportIds || []).map(Number).includes(Number(r.id))) : reports.filter(r => (u.sectors || []).includes(r.sector)));
     return base;
   }
-  if (u.role === 'director') return db.reports;
+  if (u.role === 'director') return reports;
 
   const mode = u.reportAccessMode || 'sector';
   if (mode === 'specific') {
     const allowed = new Set((u.reportIds || []).map(Number));
-    return db.reports.filter(r => allowed.has(Number(r.id)));
+    return reports.filter(r => allowed.has(Number(r.id)));
   }
 
   const sectors = Array.isArray(u.sectors) ? u.sectors : [];
-  return db.reports.filter(r => sectors.includes(r.sector));
+  return reports.filter(r => sectors.includes(r.sector));
 }
 
 function getUserAccessItems() {
@@ -5861,6 +5867,8 @@ function canOpenReportPage(reportId, pageId = '') {
   const u = currentUser;
   if (!u) return false;
   if (Number(reportId) === GENERAL_ADMIN_REPORT.id) return canAccessGeneralView(u);
+  const report=db.reports.find(r=>Number(r.id)===Number(reportId));
+  if (report&&isAdminOnlyReport(report)&&u.role!=='admin') return false;
   if (u.role === 'admin' || u.role === 'director') return true;
   return getUserReports().some(r => Number(r.id) === Number(reportId));
 }

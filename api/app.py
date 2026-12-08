@@ -3069,6 +3069,13 @@ def api_auth_report_access():
             raise ValueError()
     except (TypeError, ValueError):
         return jsonify({"ok": False, "erro": "Informe report_id válido."}), 400
+    if not _usuario_e_admin(usuario):
+        with engine.connect() as conn:
+            restricted = conn.execute(text("SELECT titulo AS title,url FROM public.relatorios WHERE id=:report_id"),{"report_id":report_id}).mappings().first()
+        if restricted and user_management.admin_only_report(restricted):
+            response=jsonify({"ok":True,"allowed":False})
+            response.headers["Cache-Control"]="no-store"
+            return response
     if _usuario_e_admin(usuario) or str(usuario.get("role") or "").strip().lower() == "director":
         return jsonify({"ok": True, "allowed": True})
     with engine.connect() as conn:
