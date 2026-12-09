@@ -5836,7 +5836,7 @@ function canAccessGeneralView(u) { return Boolean(u && (['admin', 'director', 'd
 function isAdminOnlyReport(report) {
   const title=String(report?.title||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   let path='';try{path=new URL(report?.url||'',location.href).pathname.toLowerCase().replace(/\/+$/,'');}catch(_){}
-  return title==='conferencia de fretes'||['/portal-bi-granjabrasilia/controladoria','/portal-bi-granjabrasilia/controladoria/index.html'].includes(path);
+  return ['conferencia de fretes','orcamento executivo'].includes(title)||['/portal-bi-granjabrasilia/controladoria','/portal-bi-granjabrasilia/controladoria/index.html','/portal-bi-granjabrasilia/controladoria/orcamento','/portal-bi-granjabrasilia/controladoria/orcamento/index.html'].includes(path);
 }
 function getUserReports() {
   if (isUserManagementOnly()) return [];

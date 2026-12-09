@@ -41,7 +41,8 @@ def admin_only_report(report):
     path=urlsplit(str(report.get('url') or '')).path.lower().rstrip('/')
     title=''.join(c for c in unicodedata.normalize('NFKD',str(report.get('title') or report.get('titulo') or '')) if not unicodedata.combining(c)).strip().lower()
     return (path in {'/portal-bi-granjabrasilia/controladoria','/portal-bi-granjabrasilia/controladoria/index.html'}
-            or title == 'conferencia de fretes')
+            or path in {'/portal-bi-granjabrasilia/controladoria/orcamento','/portal-bi-granjabrasilia/controladoria/orcamento/index.html'}
+            or title in {'conferencia de fretes','orcamento executivo'})
 
 
 def portal_data(data, user):

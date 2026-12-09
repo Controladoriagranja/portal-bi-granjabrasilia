@@ -1,0 +1,32 @@
+# Orçamento Executivo
+
+Dashboard administrativo em `controladoria/orcamento/`, usando valores realizados de `orcamento_html.acompanhamento_atual`. O vínculo de áreas foi informado pelo usuário em 09/12/2026 e está em `orcamento_executivo_empresas.json`. Áreas inativas 48 e 49 ficam excluídas.
+
+## Serviço
+
+Copiar o módulo Python e o JSON para `API/api_zootecnico/`. Incluir ambos no Dockerfile.zootecnico antes da validação de inicialização:
+
+```dockerfile
+COPY API/api_zootecnico/orcamento_executivo.py .
+COPY API/api_zootecnico/orcamento_executivo_empresas.json .
+```
+
+Registrar no final de servico_zootecnico.py:
+
+```python
+from orcamento_executivo import criar_router_orcamento_executivo
+app.include_router(criar_router_orcamento_executivo(banco))
+```
+
+Rota autenticada: `GET /api/controladoria/orcamento-executivo/painel?empresa=grupo&referencia=2026-12-09`. Exige administrador pela identidade CENTRAL, inclusive para acesso direto. O catálogo do portal também filtra o relatório para os demais perfis.
+
+## Regras
+
+- Contas oficiais 200, 300, 400, 700, 750 e 900 somadas uma vez por área/mês, sem somar novamente contas filhas.
+- Quatro cartões de receita líquida: ano até referência, mês da referência, mês anterior e mesmo mês anterior no ano anterior.
+- Gráfico móvel de 12 meses com receita líquida e custo absoluto da conta 300.
+- Botões de conta atualizam análise monetária e percentual sem nova consulta. Percentuais calculados pelos totais sobre a receita líquida, nunca pela média dos percentuais mensais.
+- Valores não importados ficam indisponíveis; acumulado anual exige todos os meses do ano até a referência. Receita zero não produz percentual.
+- Usa a atualização existente do orçamento. Não cria nova coleta nem altera agendamentos.
+
+Validação realizada: cálculos unitários, controle administrativo, consolidação das quatro empresas com dados reais em 12 meses e seis contas; navegador Edge desktop e larguras 390/320 px; manutenção da última consulta durante carregamento e erro.

@@ -1,0 +1,1 @@
+"use strict";window.SUPRIMENTOS_CONFIG=Object.freeze({apiUrl:'https://api-bi-granja.controladoriagb05.workers.dev',apiPrefix:'/api/controladoria/orcamento-executivo',sessionKey:'granjabi_auth_token'});
