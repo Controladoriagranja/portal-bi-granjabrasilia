@@ -25,3 +25,5 @@
 @media(max-width:400px){.kpis{grid-template-columns:minmax(0,1fr)}.kpi strong{font-size:23px}.reference-controls{width:100%}.reference-controls label{flex:1}.reference-controls input{width:100%}.accounts-panel{height:440px}.account-summary{grid-template-columns:1fr}.updated{max-width:125px}.heading{gap:10px}.page-header h1{font-size:19px}}
 
 .panel-actions{display:flex;gap:6px;align-items:center;flex-shrink:0}
+
+.executive-filters>#refresh{margin-left:auto}
