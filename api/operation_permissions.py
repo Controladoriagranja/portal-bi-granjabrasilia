@@ -2,7 +2,7 @@
 from sqlalchemy import text
 
 
-OPERATION_PERMISSIONS = frozenset({"comercial.frete.editar", "usuarios.gerenciar"})
+OPERATION_PERMISSIONS = frozenset({"comercial.frete.editar", "usuarios.gerenciar", "comercial.parametros.consultar", "comercial.parametros.editar"})
 
 
 def normalize_operation_permissions(value):
