@@ -66,6 +66,37 @@ def build(rows, reference):
 def mappings():
     return json.loads(Path(__file__).with_name('orcamento_executivo_empresas.json').read_text(encoding='utf-8'))
 
+
+# Sequência gerencial da DRE; os valores são os subtotais oficiais da origem.
+DRE_CODES = '100 1000 1100 1500 200 300 3000 3100 3200 3298 3300 3400 3900 350 400 410 4000 4100 4300 4400 4900 510 5100 610 6000 6100 6200 6300 6400 6900 700 7000 750 7500 7503 7600 7700 800 8000 850 8500 900 9000 9100 9200 9400 9500 990'.split()
+DRE_TOTALS = set('100 1500 200 300 350 400 410 510 610 700 750 800 850 900 990'.split())
+
+def build_rendimento(rows, mapping):
+    codes = [code for code in DRE_CODES if any(r['conta'] == code for r in rows)]
+    companies = ['salome', 'beira-rio', 'brasilia', 'aas', 'grupo']
+    values = {key:{} for key in companies}
+    seen = set()
+    for r in rows:
+        identity = (r['area'], r['conta'])
+        if identity in seen: raise ValueError('Conta duplicada na base de orçamento.')
+        seen.add(identity)
+        for key in companies:
+            ids = {str(a) for v in mapping.values() for a in v} if key == 'grupo' else {str(a) for a in mapping[key]}
+            if str(r['area']) in ids:
+                values[key][r['conta']] = values[key].get(r['conta'], ZERO) + r['realizado']
+    result = []
+    for code in codes:
+        source = next(r for r in rows if r['conta'] == code)
+        cells = {}
+        for key in companies:
+            value = values[key].get(code)
+            revenue = values[key].get('200')
+            # Custos e despesas são participação absoluta; resultados preservam o sinal.
+            numerator = abs(value) if value is not None and code not in ('350','700','750','800','850','900','990') else value
+            cells[key] = {'valor': value, 'percentual': numerator / abs(revenue) * 100 if revenue and numerator is not None else None}
+        result.append({'conta': code, 'descricao': source['descricao'].lstrip('. '), 'totalizador': code in DRE_TOTALS, 'empresas': cells})
+    return serial(result)
+
 def criar_router_orcamento_executivo(banco):
     router = APIRouter(prefix='/api/controladoria/orcamento-executivo', dependencies=[Depends(authorize)], tags=['Orçamento executivo'])
     @router.get('/painel')
@@ -95,4 +126,16 @@ def criar_router_orcamento_executivo(banco):
         return {'ok':True, 'empresa':empresa, 'empresa_nome':COMPANIES[empresa], 'empresas':COMPANIES, 'contas':ACCOUNTS,
                 'configuracao_pendente':False, 'vinculos':mapping['areas'], 'base':serial(available), 'dados_ate':min(reference,max(current_refs)).isoformat() if current_refs else None,
                 'aviso':('Consolidado das áreas da base de orçamento. O vínculo por empresa aguarda confirmação.' if not mapping.get('completo') and empresa=='grupo' else ''), **result}
+    @router.get('/rendimento')
+    def rendimento(referencia: date|None=None):
+        today = datetime.now(ZoneInfo('America/Sao_Paulo')).date()
+        reference = referencia or today
+        if reference > today or reference.year < 2020: raise HTTPException(422, 'Referência inválida.')
+        mapping = mappings()['areas']
+        ids = sorted({str(a) for v in mapping.values() for a in v})
+        with banco() as c:
+            rows = c.execute('SELECT area,conta,descricao,realizado,referencia,carregado_em FROM orcamento_html.acompanhamento_atual WHERE mes=%s AND area=ANY(%s) AND conta=ANY(%s) ORDER BY ordem,area', [reference.replace(day=1), ids, DRE_CODES]).fetchall()
+        return {'ok': True, 'referencia': reference.replace(day=1).isoformat(), 'empresas': COMPANIES,
+                'atualizado_em': serial(max((r['carregado_em'] for r in rows), default=None)),
+                'contas': build_rendimento(rows, mapping), 'quantidade_areas': len({r['area'] for r in rows})}
     return router
