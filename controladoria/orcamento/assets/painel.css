@@ -86,7 +86,11 @@
 
 
 /* O cabeçalho inteiro participa da mesma rolagem nativa do corpo da tabela. */
-.income-panel thead{position:sticky;top:0;z-index:5}
+.income-panel thead{position:static;z-index:auto}
 .income-panel thead th{position:static;will-change:auto}
 .income-panel thead .account-cell{position:sticky;left:0;top:auto;z-index:6}
 .income-panel .account-cell{will-change:auto}
+
+/* Cabeçalho e valores compartilham a superfície de rolagem, sem camada vertical fixa. */
+.income-panel thead th{top:auto!important;transform:none;transition:none;animation:none}
+.income-panel thead{transform:none;transition:none;animation:none}

@@ -107,7 +107,7 @@ class CostSummaryTest(unittest.TestCase):
    page.locator('.income-scroll').evaluate('(e)=>{e.scrollTop=250}')
    page.wait_for_timeout(100)
    top=page.locator('#incomeHead').bounding_box()['y']
-   self.assertAlmostEqual(top,scroll['y'],delta=1)
+   self.assertAlmostEqual(top,scroll['y']-250,delta=1)
    page.locator('.income-scroll').evaluate('(e)=>{e.scrollTop=0;e.scrollLeft=500}')
    page.screenshot(path=str(ART/'dre-rolagem-horizontal.png'),full_page=True)
    page.locator('.income-scroll').evaluate('(e)=>{e.scrollTop=0;e.scrollLeft=0}')
