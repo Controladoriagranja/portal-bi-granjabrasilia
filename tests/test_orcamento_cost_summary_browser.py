@@ -98,6 +98,16 @@ class CostSummaryTest(unittest.TestCase):
     fixed=page.locator('#incomeRows tr .account-cell').first.bounding_box()
     container=page.locator('.income-scroll').bounding_box()
     self.assertAlmostEqual(fixed['x'],container['x'],delta=1)
+   scroll=page.locator('.income-scroll').bounding_box()
+   page.mouse.move(scroll['x']+scroll['width']/2,scroll['y']+scroll['height']/2)
+   for dx in [280,220,-150,-350]:
+    page.mouse.wheel(dx,0)
+    aligned=page.evaluate('''async()=>{for(let n=0;n<8;n++){await new Promise(requestAnimationFrame);const h=document.querySelector('#incomeHead tr:nth-child(3) th'),d=document.querySelector('#incomeRows tr td:nth-child(2)');if(Math.abs(h.getBoundingClientRect().x-d.getBoundingClientRect().x)>1)return false;}return true;}''')
+    self.assertTrue(aligned,'Cabeçalho e valores devem rolar juntos em cada quadro')
+   page.locator('.income-scroll').evaluate('(e)=>{e.scrollTop=250}')
+   page.wait_for_timeout(100)
+   top=page.locator('#incomeHead').bounding_box()['y']
+   self.assertAlmostEqual(top,scroll['y'],delta=1)
    page.locator('.income-scroll').evaluate('(e)=>{e.scrollTop=0;e.scrollLeft=500}')
    page.screenshot(path=str(ART/'dre-rolagem-horizontal.png'),full_page=True)
    page.locator('.income-scroll').evaluate('(e)=>{e.scrollTop=0;e.scrollLeft=0}')

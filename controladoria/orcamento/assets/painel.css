@@ -82,5 +82,11 @@
 /* Geometria definida antes da rolagem; cabeçalhos e contas não se redimensionam. */
 .income-scroll{position:relative;isolation:isolate;overflow-anchor:none;scrollbar-gutter:stable;scroll-behavior:auto}
 .income-panel table{table-layout:fixed;overflow-anchor:none}
-.income-panel .account-cell{width:280px;min-width:280px;max-width:280px;overflow-wrap:anywhere;box-shadow:1px 0 0 var(--border);will-change:transform}
-.income-panel thead th{will-change:transform}
+.income-panel .account-cell{width:280px;min-width:280px;max-width:280px;overflow-wrap:anywhere;box-shadow:1px 0 0 var(--border)}
+
+
+/* O cabeçalho inteiro participa da mesma rolagem nativa do corpo da tabela. */
+.income-panel thead{position:sticky;top:0;z-index:5}
+.income-panel thead th{position:static;will-change:auto}
+.income-panel thead .account-cell{position:sticky;left:0;top:auto;z-index:6}
+.income-panel .account-cell{will-change:auto}
