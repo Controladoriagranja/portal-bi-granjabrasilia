@@ -57,3 +57,17 @@ Preservar a verificação ao atualizar o Dockerfile compartilhado. Depois de
 recriar somente o serviço `zootecnico`, conferir as três rotas e a consulta
 por meses no processo em execução; compilar uma imagem não atualiza por si
 só o contêiner existente.
+
+
+## Estrutura oficial da DRE — Plano Auxiliar 853
+
+A DRE usa `orcamento_html.plano_auxiliar` como catálogo de contas. Ordenação:
+percorrer a hierarquia por `superior`, ordenando os filhos por `sequencia`.
+O filtro Grau usa diretamente `grau` (1 a 4); não inferir o grau pelo número
+da conta nem pela descrição do acompanhamento. As descrições do cadastro
+são apresentadas com três pontos por grau abaixo da raiz, conforme o HTML
+original do Agrosys. A validação de 10/12 comparou as 232 linhas do cadastro
+com o relatório `plano_auxiliar_853.html`, incluindo ordem, nome, pontos,
+grau e conta superior. Os valores continuam sendo os realizados oficiais
+de cada conta no acompanhamento; nunca somar contas filhas aos subtotais.
+Conta sem registro no mês é exibida como traço, sem estimar zero.

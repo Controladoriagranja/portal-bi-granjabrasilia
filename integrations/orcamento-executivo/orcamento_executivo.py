@@ -5,6 +5,7 @@ from pathlib import Path
 from calendar import monthrange
 from zoneinfo import ZoneInfo
 import json
+from collections import defaultdict
 from fastapi import APIRouter, Depends, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 from comercial_acesso import identity
@@ -71,8 +72,29 @@ def mappings():
 DRE_CODES = '100 1000 1100 1500 200 300 3000 3100 3200 3298 3300 3400 3900 350 400 410 4000 4100 4300 4400 4900 510 5100 610 6000 6100 6200 6300 6400 6900 700 7000 750 7500 7503 7600 7700 800 8000 850 8500 900 9000 9100 9200 9400 9500 990'.split()
 DRE_TOTALS = set('100 1500 200 300 350 400 410 510 610 700 750 800 850 900 990'.split())
 
-def build_rendimento(rows, mapping):
-    codes = [code for code in DRE_CODES if any(r['conta'] == code for r in rows)]
+def dre_plan_order(plan):
+    children=defaultdict(list)
+    indexed={r['conta']:r for r in plan}
+    if len(indexed)!=len(plan):raise ValueError('Conta duplicada no Plano Auxiliar.')
+    for row in plan:
+        parent=str(row['superior'] or '0')
+        if parent!='0' and parent not in indexed:raise ValueError('Conta superior ausente no Plano Auxiliar.')
+        children[parent].append(row)
+    result=[];seen=set()
+    def walk(parent):
+        for row in sorted(children[parent],key=lambda r:(r['sequencia'],int(r['conta']))):
+            if row['conta'] in seen:raise ValueError('Hierarquia circular no Plano Auxiliar.')
+            seen.add(row['conta']);result.append(row);walk(row['conta'])
+    walk('0')
+    if len(seen)!=len(plan):raise ValueError('Hierarquia incompleta no Plano Auxiliar.')
+    return result
+
+
+def build_rendimento(rows, mapping, plan):
+    if not rows:return []
+    ordered=dre_plan_order(plan)
+    codes=[r['conta'] for r in ordered]
+    catalog={r['conta']:r for r in ordered}
     companies = ['salome', 'beira-rio', 'brasilia', 'aas', 'grupo']
     values = {key:{} for key in companies}
     seen = set()
@@ -86,7 +108,7 @@ def build_rendimento(rows, mapping):
                 values[key][r['conta']] = values[key].get(r['conta'], ZERO) + r['realizado']
     result = []
     for code in codes:
-        source = next(r for r in rows if r['conta'] == code)
+        source = catalog[code]
         cells = {}
         for key in companies:
             value = values[key].get(code)
@@ -94,7 +116,7 @@ def build_rendimento(rows, mapping):
             # Custos e despesas são participação absoluta; resultados preservam o sinal.
             numerator = abs(value) if value is not None and code not in ('350','700','750','800','850','900','990') else value
             cells[key] = {'valor': value, 'percentual': numerator / abs(revenue) * 100 if revenue and numerator is not None else None}
-        result.append({'conta': code, 'descricao': source['descricao'], 'totalizador': code in DRE_TOTALS, 'empresas': cells})
+        result.append({'conta': code, 'descricao': '.'*(3*(source['grau']-1))+source['descricao'].lstrip('. '), 'grau':source['grau'], 'nivel':source['grau'], 'superior':source['superior'], 'sequencia':source['sequencia'], 'ordem':len(result), 'totalizador': source['grau']==1 or source['total'], 'empresas': cells})
     return serial(result)
 
 def criar_router_orcamento_executivo(banco):
@@ -148,7 +170,8 @@ def criar_router_orcamento_executivo(banco):
     def filtros_dre():
         with banco() as c:
             periods=c.execute('SELECT DISTINCT mes,referencia FROM orcamento_html.cargas ORDER BY mes,referencia').fetchall()
-        return {'ok':True,'periodos':serial(periods),'empresas':COMPANIES}
+            levels=c.execute('SELECT DISTINCT grau FROM orcamento_html.plano_auxiliar ORDER BY grau').fetchall()
+        return {'ok':True,'periodos':serial(periods),'graus':[r['grau'] for r in levels],'empresas':COMPANIES}
 
     @router.get('/rendimento')
     def rendimento(referencia: date|None=None, meses: str|None=None, dia: date|None=None):
@@ -164,22 +187,23 @@ def criar_router_orcamento_executivo(banco):
         mapping = mappings()['areas']
         ids = sorted({str(a) for v in mapping.values() for a in v})
         with banco() as c:
+            plan=c.execute('SELECT conta,descricao,sequencia,total,superior,grau FROM orcamento_html.plano_auxiliar').fetchall()
             if dia:
                 rows=c.execute("""WITH escolhidas AS (SELECT DISTINCT ON (mes) id,mes,referencia,carregado_em
                   FROM orcamento_html.cargas WHERE mes=ANY(%s) AND referencia=%s ORDER BY mes,carregado_em DESC,id DESC)
-                  SELECT r.mes,r.area,r.conta,r.descricao,r.realizado,c.referencia,c.carregado_em
+                  SELECT r.mes,r.area,r.conta,r.descricao,r.ordem,r.realizado,c.referencia,c.carregado_em
                   FROM orcamento_html.registros r JOIN escolhidas c ON c.id=r.carga_id
-                  WHERE r.area=ANY(%s) AND r.conta=ANY(%s) ORDER BY r.mes,r.ordem,r.area""",[selected,dia,ids,DRE_CODES]).fetchall()
+                  WHERE r.area=ANY(%s) AND r.conta<>'AREA' ORDER BY r.mes,r.ordem,r.area""",[selected,dia,ids]).fetchall()
             else:
-                rows = c.execute('SELECT mes,area,conta,descricao,realizado,referencia,carregado_em FROM orcamento_html.acompanhamento_atual WHERE mes=ANY(%s) AND area=ANY(%s) AND conta=ANY(%s) ORDER BY mes,ordem,area', [selected, ids, DRE_CODES]).fetchall()
+                rows = c.execute("SELECT mes,area,conta,descricao,ordem,realizado,referencia,carregado_em FROM orcamento_html.acompanhamento_atual WHERE mes=ANY(%s) AND area=ANY(%s) AND conta<>'AREA' ORDER BY mes,ordem,area", [selected, ids]).fetchall()
         periods=[]
         for m in selected:
             current=[r for r in rows if r['mes']==m]
             periods.append({'referencia':m.isoformat(),'dados_ate':serial(max((r['referencia'] for r in current),default=None)),
-                            'contas':build_rendimento(current,mapping),'quantidade_areas':len({r['area'] for r in current})})
+                            'contas':build_rendimento(current,mapping,plan),'quantidade_areas':len({r['area'] for r in current})})
         first=periods[0]
         return {'ok':True,'referencia':first['referencia'],'empresas':COMPANIES,
                 'atualizado_em':serial(max((r['carregado_em'] for r in rows),default=None)),
                 'dados_ate':first['dados_ate'],'contas':first['contas'],'quantidade_areas':len({r['area'] for r in rows}),
-                'periodos':periods,'dia_consulta':serial(dia)}
+                'periodos':periods,'ordem_contas':[r['conta'] for r in dre_plan_order(plan)],'dia_consulta':serial(dia)}
     return router
