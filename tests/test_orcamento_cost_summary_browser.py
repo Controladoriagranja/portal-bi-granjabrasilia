@@ -38,7 +38,7 @@ class CostSummaryTest(unittest.TestCase):
    page.wait_for_function("document.querySelector('#context').textContent.startsWith('Grupo Brasília')")
    for width,height in [(1920,1080),(1440,900),(1366,768),(900,950),(390,850)]:
     page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(150)
-    overflow=page.evaluate("""()=>[...document.querySelectorAll('.kpi strong')].filter(e=>{const p=e.closest('.kpi').getBoundingClientRect(),r=e.getBoundingClientRect();return r.right>p.right+1||r.bottom>p.bottom+1}).map(e=>e.id)""")
+    overflow=page.evaluate("""()=>[...document.querySelectorAll('.kpi strong,.kpi small,.kpi>span')].filter(e=>{const p=e.closest('.kpi').getBoundingClientRect(),r=e.getBoundingClientRect();return r.right>p.right+1||r.bottom>p.bottom+1||r.top<p.top-1}).map(e=>e.id)""")
     self.assertEqual(overflow,[],(width,overflow))
     self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
     page.screenshot(path=str(ART/('summary-'+str(width)+'.png')),full_page=True)
