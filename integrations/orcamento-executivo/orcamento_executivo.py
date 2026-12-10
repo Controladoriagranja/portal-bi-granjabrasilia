@@ -137,5 +137,6 @@ def criar_router_orcamento_executivo(banco):
             rows = c.execute('SELECT area,conta,descricao,realizado,referencia,carregado_em FROM orcamento_html.acompanhamento_atual WHERE mes=%s AND area=ANY(%s) AND conta=ANY(%s) ORDER BY ordem,area', [reference.replace(day=1), ids, DRE_CODES]).fetchall()
         return {'ok': True, 'referencia': reference.replace(day=1).isoformat(), 'empresas': COMPANIES,
                 'atualizado_em': serial(max((r['carregado_em'] for r in rows), default=None)),
+                'dados_ate': serial(min(reference, max((r['referencia'] for r in rows), default=reference))) if rows else None,
                 'contas': build_rendimento(rows, mapping), 'quantidade_areas': len({r['area'] for r in rows})}
     return router
