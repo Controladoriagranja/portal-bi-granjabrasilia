@@ -94,7 +94,7 @@ def build_rendimento(rows, mapping):
             # Custos e despesas são participação absoluta; resultados preservam o sinal.
             numerator = abs(value) if value is not None and code not in ('350','700','750','800','850','900','990') else value
             cells[key] = {'valor': value, 'percentual': numerator / abs(revenue) * 100 if revenue and numerator is not None else None}
-        result.append({'conta': code, 'descricao': source['descricao'].lstrip('. '), 'totalizador': code in DRE_TOTALS, 'empresas': cells})
+        result.append({'conta': code, 'descricao': source['descricao'], 'totalizador': code in DRE_TOTALS, 'empresas': cells})
     return serial(result)
 
 def criar_router_orcamento_executivo(banco):
