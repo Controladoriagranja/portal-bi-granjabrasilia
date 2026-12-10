@@ -66,3 +66,21 @@
 @media(max-width:600px){.dre-filters{display:grid;grid-template-columns:1fr 1fr}.dre-filters-title{grid-column:1 / -1}.dre-menu{width:240px}.dre-field:nth-child(odd) .dre-menu{left:auto;right:0}}
 
 .cash-flow-panel{padding:24px;margin-top:12px}.cash-flow-panel p{font-size:14px;margin:12px 0;color:var(--muted)}
+
+/* Limites de competência mais fortes que as divisórias entre empresas. */
+.income-panel .company-start{border-left:1px solid var(--border)}
+.income-panel .month-start{border-left:2px solid #9e2638}
+.income-panel thead .dre-reference{height:38px;padding:4px 8px;background:#f1e7e8;border-top:2px solid #9e2638;border-bottom:1px solid #9e2638}
+.dre-month-title{display:block;font-size:12px;font-weight:700;text-transform:capitalize;line-height:15px;color:#591622}
+.dre-month-date{display:block;font-size:9px;font-weight:400;line-height:12px;color:var(--muted)}
+.income-panel thead tr:nth-child(2) th{top:38px}
+.income-panel thead tr:nth-child(3) th{top:61px}
+.income-panel tbody td:last-child,.income-panel thead tr:nth-child(2) th:last-child,.income-panel thead tr:nth-child(3) th:last-child,.income-panel thead .dre-reference:last-child{border-right:2px solid #9e2638}
+[data-theme=dark] .income-panel thead .dre-reference{background:#38262b}
+[data-theme=dark] .dre-month-title{color:#f3c7cf}
+
+/* Geometria definida antes da rolagem; cabeçalhos e contas não se redimensionam. */
+.income-scroll{position:relative;isolation:isolate;overflow-anchor:none;scrollbar-gutter:stable;scroll-behavior:auto}
+.income-panel table{table-layout:fixed;overflow-anchor:none}
+.income-panel .account-cell{width:280px;min-width:280px;max-width:280px;overflow-wrap:anywhere;box-shadow:1px 0 0 var(--border);will-change:transform}
+.income-panel thead th{will-change:transform}
