@@ -20,6 +20,8 @@ class CostSummaryTest(unittest.TestCase):
      if file.is_dir():file=file/'index.html'
      if not file.is_file():r.fulfill(status=404,body='');return
      r.fulfill(status=200,body=file.read_bytes(),content_type=mimetypes.guess_type(str(file))[0]or'application/octet-stream');return
+    if u.path.endswith('/rendimento'):
+     r.fulfill(status=200,json=json.loads((ART/'dre.json').read_text(encoding='utf-8-sig')));return
     if u.path.endswith('/painel'):
      r.fulfill(status=200,json=payloads[parse_qs(u.query)['empresa'][0]]);return
     r.fulfill(status=404,body='')
@@ -59,6 +61,19 @@ class CostSummaryTest(unittest.TestCase):
     self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
     page.screenshot(path=str(ART/('summary-'+str(width)+'.png')),full_page=True)
    page.locator('#openHelp').click();self.assertIn('conta 300',page.locator('#help').inner_text())
+   page.locator('[data-close=help]').click()
+   page.set_viewport_size({'width':1440,'height':900})
+   page.locator('[data-view=rendimento]').click()
+   page.wait_for_function("document.querySelector('#context').textContent.startsWith('DRE · ')")
+   self.assertEqual(page.locator('#incomeRows tr').count(),46)
+   self.assertTrue(page.locator('#error').is_hidden())
+   self.assertTrue(page.locator('#content').is_hidden())
+   page.screenshot(path=str(ART/'dre-disponivel.png'),full_page=True)
+   page.locator('#companyFilter summary').click()
+   page.locator('[data-income-company=salome]').uncheck()
+   self.assertEqual(page.locator('#incomeHead tr').first.locator('th').count(),5)
+   page.locator('[data-view=orcamento]').click()
+   page.wait_for_function("!document.querySelector('#content').hidden")
    self.assertEqual(errors,[])
    browser.close()
 if __name__=='__main__':unittest.main()
