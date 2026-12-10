@@ -73,4 +73,4 @@ de cada conta no acompanhamento; nunca somar contas filhas aos subtotais.
 Conta sem registro no mês é exibida como traço, sem estimar zero.
 
 
-Apresentação da DRE Gerencial: meses e contas sem valor nas empresas selecionadas são ocultados; zero registrado permanece visível. O comparativo anual do resumo usa o mesmo mês de referência no ano anterior (dezembro/2026 versus dezembro/2025), para receita e custo. A chave mes_atual_ano_anterior é a preferida; a chave antiga é mantida como alias compatível.
+Apresentação da DRE Gerencial: meses e contas sem valor ou somente com zeros nas empresas selecionadas são ocultados. Contas com movimento em alguma seleção permanecem com seus valores originais. O comparativo anual do resumo usa o mesmo mês de referência no ano anterior (dezembro/2026 versus dezembro/2025), para receita e custo. A chave mes_atual_ano_anterior é a preferida; a chave antiga é mantida como alias compatível.
