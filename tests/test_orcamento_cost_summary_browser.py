@@ -26,7 +26,9 @@ class CostSummaryTest(unittest.TestCase):
      name='dre-multiple' if ',' in parse_qs(u.query).get('meses',[''])[0] else 'dre-day' if 'dia' in parse_qs(u.query) else 'dre'
      r.fulfill(status=200,json=json.loads((ART/(name+'.json')).read_text(encoding='utf-8-sig')));return
     if u.path.endswith('/painel'):
-     r.fulfill(status=200,json=payloads[parse_qs(u.query)['empresa'][0]]);return
+     q=parse_qs(u.query);special=json.loads((ART/'executivo-filtros.json').read_text(encoding='utf-8-sig'))
+     payload=special['day'] if 'dia' in q else special['filtered'] if q.get('meses',[''])[0]=='2026-10,2026-11,2026-12' else payloads[q['empresa'][0]]
+     r.fulfill(status=200,json=payload);return
     r.fulfill(status=404,body='')
    page.route('**/*',route)
    page.goto('http://localhost/controladoria/orcamento/')
@@ -61,7 +63,7 @@ class CostSummaryTest(unittest.TestCase):
     page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(150)
     overflow=page.evaluate("""()=>[...document.querySelectorAll('.kpi strong,.kpi small,.kpi>span')].filter(e=>{const p=e.closest('.kpi').getBoundingClientRect(),r=e.getBoundingClientRect();return r.right>p.right+1||r.bottom>p.bottom+1||r.top<p.top-1}).map(e=>e.id)""")
     self.assertEqual(overflow,[],(width,overflow))
-    self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+    self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),width)
     page.screenshot(path=str(ART/('summary-'+str(width)+'.png')),full_page=True)
    page.locator('#openHelp').click();self.assertIn('conta 300',page.locator('#help').inner_text())
    page.locator('[data-close=help]').click()
@@ -127,8 +129,22 @@ class CostSummaryTest(unittest.TestCase):
    self.assertTrue(page.locator('#executiveReference').is_hidden())
    page.locator('[data-view=orcamento]').click()
    page.wait_for_function("!document.querySelector('#content').hidden")
-   self.assertTrue(page.locator('#dreFilters').is_hidden())
-   self.assertTrue(page.locator('#executiveReference').is_visible())
+   self.assertTrue(page.locator('#dreFilters').is_visible())
+   self.assertTrue(page.locator('#executiveReference').is_hidden())
+   self.assertTrue(page.locator('#dre-company').is_hidden())
+   self.assertTrue(page.locator('#dreClear').is_visible())
+   page.locator('#openMenu').click()
+   self.assertNotIn('Conferência de Fretes',page.locator('#navigation').inner_text())
+   page.locator('#closeMenu').click()
+   page.locator('#dre-month summary').click()
+   for m in ['10','11','12']:page.locator('#dre-month input[value="'+m+'"]').check()
+   page.wait_for_function("echarts.getInstanceByDom(document.getElementById('revenueChart')).getOption().series[0].data.length===3")
+   page.locator('#dre-day summary').click()
+   page.locator('#dre-day input[value="2026-12-10"]').check()
+   page.wait_for_function("echarts.getInstanceByDom(document.getElementById('revenueChart')).getOption().series[0].data.length===1")
+   page.locator('#dreClear').click()
+   page.wait_for_function("echarts.getInstanceByDom(document.getElementById('revenueChart')).getOption().series[0].data.length===12")
+   page.screenshot(path=str(ART/'executivo-filtros-pcp.png'),full_page=True)
    page.locator('[data-view=fluxo]').click()
    self.assertTrue(page.locator('#cashFlowContent').is_visible())
    self.assertIn('Aguardando desenvolvimento',page.locator('#cashFlowContent').inner_text())

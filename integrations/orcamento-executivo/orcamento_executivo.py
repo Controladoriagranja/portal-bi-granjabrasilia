@@ -32,11 +32,11 @@ def serial(value):
     if isinstance(value, Decimal): return float(value)
     return value
 
-def build(rows, reference):
+def build(rows, reference, selected_months=None):
     current = reference.replace(day=1)
     previous = month_shift(current, -1)
     year_previous = month_shift(previous, -12)
-    chart_months = [month_shift(current, i) for i in range(-11, 1)]
+    chart_months = selected_months or [month_shift(current, i) for i in range(-11, 1)]
     year_months = [date(current.year, i, 1) for i in range(1, current.month + 1)]
     by_month = {}
     # A fonte possui uma chave única por mês/área/conta. Somente os seis códigos
@@ -100,9 +100,17 @@ def build_rendimento(rows, mapping):
 def criar_router_orcamento_executivo(banco):
     router = APIRouter(prefix='/api/controladoria/orcamento-executivo', dependencies=[Depends(authorize)], tags=['Orçamento executivo'])
     @router.get('/painel')
-    def painel(empresa: str='grupo', referencia: date|None=None):
+    def painel(empresa: str='grupo', referencia: date|None=None, meses: str|None=None, dia: date|None=None):
         today = datetime.now(ZoneInfo('America/Sao_Paulo')).date()
         reference = referencia or today
+        selected=None
+        if meses:
+            try: selected=sorted({date.fromisoformat(v+'-01') for v in meses.split(',')})
+            except ValueError: raise HTTPException(422,'Meses inválidos.')
+            if not selected or len(selected)>24 or any(m.year<2020 or m>today for m in selected):
+                raise HTTPException(422,'Selecione até 24 meses disponíveis, até a data atual.')
+            reference=selected[-1]
+        if dia and dia>today: raise HTTPException(422,'Dia inválido.')
         if reference < today:
             reference = min(today, reference.replace(day=monthrange(reference.year,reference.month)[1]))
         if reference > today or reference.year < 2020: raise HTTPException(422, 'Referência inválida.')
@@ -112,6 +120,7 @@ def criar_router_orcamento_executivo(banco):
         if empresa == 'grupo':
             ids = sorted({area for values in mapping['areas'].values() for area in values})
         start = min(reference.replace(month=1, day=1), month_shift(reference.replace(day=1), -13))
+        if selected: start=min(start,selected[0])
         with banco() as c:
             available = c.execute('SELECT min(mes) inicio,max(mes) fim FROM orcamento_html.acompanhamento_atual').fetchone()
             if empresa != 'grupo' and not ids:
@@ -120,8 +129,17 @@ def criar_router_orcamento_executivo(banco):
             where = ' AND area=ANY(%s)'
             args = [start, reference.replace(day=1), ['AREA', *ACCOUNTS]]
             args.append([str(x) for x in ids])
-            rows = c.execute('SELECT mes,area,conta,realizado,referencia,carregado_em FROM orcamento_html.acompanhamento_atual WHERE mes BETWEEN %s AND %s AND conta=ANY(%s)'+where+' ORDER BY mes,area,conta', args).fetchall()
-        result = build(rows, reference)
+            if dia:
+                rows=c.execute('''WITH escolhidas AS (SELECT DISTINCT ON (mes) id,mes,referencia,carregado_em
+                    FROM orcamento_html.cargas WHERE mes BETWEEN %s AND %s AND referencia<=%s
+                    ORDER BY mes,referencia DESC,carregado_em DESC,id DESC)
+                    SELECT r.mes,r.area,r.conta,r.realizado,c.referencia,c.carregado_em FROM orcamento_html.registros r
+                    JOIN escolhidas c ON c.id=r.carga_id WHERE r.conta=ANY(%s) AND r.area=ANY(%s)
+                    ORDER BY r.mes,r.area,r.conta''',[start,reference.replace(day=1),dia,['AREA',*ACCOUNTS],[str(x) for x in ids]]).fetchall()
+            else:
+                rows = c.execute('SELECT mes,area,conta,realizado,referencia,carregado_em FROM orcamento_html.acompanhamento_atual WHERE mes BETWEEN %s AND %s AND conta=ANY(%s)'+where+' ORDER BY mes,area,conta', args).fetchall()
+        result = build(rows, reference, selected)
+        result['dia_consulta']=serial(dia)
         current_refs = [r['referencia'] for r in rows if r['mes']==reference.replace(day=1)]
         return {'ok':True, 'empresa':empresa, 'empresa_nome':COMPANIES[empresa], 'empresas':COMPANIES, 'contas':ACCOUNTS,
                 'configuracao_pendente':False, 'vinculos':mapping['areas'], 'base':serial(available), 'dados_ate':min(reference,max(current_refs)).isoformat() if current_refs else None,

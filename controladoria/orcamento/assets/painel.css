@@ -98,3 +98,8 @@
 /* Fundo contínuo por competência, no mesmo padrão dos blocos do PCP. */
 #incomeTable .month-white{background:var(--bg)}
 #incomeTable .month-beige{background:var(--stripe)}
+
+.dre-field[hidden]{display:none!important}.executive-filters:has(#companyButtons:not([hidden])){flex-wrap:wrap}.executive-filters:has(#companyButtons:not([hidden])) .dre-filters{flex:1;min-width:420px}
+@media(max-width:600px){.executive-filters:has(#companyButtons:not([hidden])) .dre-filters{min-width:0;width:100%;flex-basis:100%}}
+
+#companyButtons{min-width:0;max-width:100%}@media(max-width:700px){.filter-actions{max-width:100%;flex-wrap:wrap;flex-shrink:1}.view-switch{max-width:100%;flex-wrap:wrap}}

@@ -1,6 +1,6 @@
 /* Filtros da DRE: períodos oficiais e empresas, sem estimar valores diários. */
 window.DreFilters=(()=>{
- let config,metadata,pending;const fields=new Map(),$=id=>document.getElementById(id);
+ let config,metadata,pending,activeView='orcamento';const selections=new Map();const fields=new Map(),$=id=>document.getElementById(id);
  const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const monthName=m=>new Intl.DateTimeFormat('pt-BR',{month:'long',timeZone:'UTC'}).format(new Date('2026-'+String(m).padStart(2,'0')+'-01T12:00:00Z'));
  function render(key,options,selected){const f=fields.get(key);f.options=options;f.selected=new Set(selected.filter(v=>options.some(o=>o.value===v)));const all=options.length>0&&f.selected.size===options.length;
@@ -16,11 +16,13 @@ window.DreFilters=(()=>{
  for(const key of ['year','month','day','company']){const f={host:$('dre-'+key),options:[],selected:new Set()};fields.set(key,f);f.host.addEventListener('toggle',()=>{if(f.host.open)for(const other of fields.values())if(other!==f)other.host.open=false;});f.host.querySelector('input[type=search]').oninput=()=>search(f);f.host.querySelector('.dre-options').onchange=e=>{
  const input=e.target;if(input.hasAttribute('data-all'))f.selected=input.checked?new Set(f.options.map(o=>o.value)):new Set();else{if(key==='day')f.selected.clear();input.checked?f.selected.add(input.value):f.selected.delete(input.value);}
  render(key,f.options,[...f.selected]);if(key==='company'){config.onCompaniesChange([...f.selected]);return;}if(key!=='day')days();config.onPeriodChange();};}
- render('year',[{value:c.today.slice(0,4),label:c.today.slice(0,4)}],[c.today.slice(0,4)]);render('month',Array.from({length:12},(_,i)=>({value:String(i+1),label:monthName(i+1)})),[String(Number(c.today.slice(5,7)))]);render('day',[],[]);render('company',c.companies,c.companies.map(o=>o.value));
- $('dreClear').onclick=()=>{render('year',fields.get('year').options,[c.today.slice(0,4)]);render('month',fields.get('month').options,[String(Number(c.today.slice(5,7)))]);render('day',fields.get('day').options,[]);render('company',c.companies,c.companies.map(o=>o.value));config.onCompaniesChange(chosen('company'));days();config.onPeriodChange();};
+ render('year',[{value:c.today.slice(0,4),label:c.today.slice(0,4)}],[c.today.slice(0,4)]);render('month',Array.from({length:12},(_,i)=>({value:String(i+1),label:monthName(i+1)})),[]);render('day',[],[]);render('company',c.companies,c.companies.map(o=>o.value));
+ $('dreClear').onclick=()=>{render('year',fields.get('year').options,[c.today.slice(0,4)]);render('month',fields.get('month').options,activeView==='orcamento'?[]:[String(Number(c.today.slice(5,7)))]);render('day',fields.get('day').options,[]);render('company',c.companies,c.companies.map(o=>o.value));config.onCompaniesChange(chosen('company'));days();config.onPeriodChange();};
+ setView('orcamento');
  document.addEventListener('click',e=>{if(!host.contains(e.target))for(const f of fields.values())f.host.open=false;});document.addEventListener('keydown',e=>{if(e.key==='Escape')for(const f of fields.values())f.host.open=false;});
  }
  async function ready(){if(metadata)return;if(!pending)pending=SuprimentosApi.get('filtros-dre',{}).then(p=>{metadata=p;const years=[...new Set(p.periodos.map(x=>x.mes.slice(0,4)))].sort().reverse().map(value=>({value,label:value}));render('year',years,[...fields.get('year').selected]);days();}).finally(()=>pending=null);await pending;}
  function params(){const months=periods();if(!months.length)throw new Error('Sem dados nos meses selecionados.');if(months.length>24)throw new Error('Selecione até 24 meses para comparar.');const f=fields.get('day'),dia=f.selected.size===1?[...f.selected][0]:null;return {meses:months.join(','),...(dia?{dia}:{})};}
- return {init,ready,params};
+ function setView(name){if(name==='fluxo')return;if(name!==activeView){selections.set(activeView,Object.fromEntries(['year','month','day'].map(k=>[k,[...fields.get(k).selected]])));activeView=name;const saved=selections.get(name)||{year:[config.today.slice(0,4)],month:name==='orcamento'?[]:[String(Number(config.today.slice(5,7)))],day:[]};for(const k of ['year','month','day'])render(k,fields.get(k).options,saved[k]);days();}fields.get('company').host.closest('.dre-field').hidden=name!=='rendimento';}
+ return {init,ready,params,setView};
 })();
