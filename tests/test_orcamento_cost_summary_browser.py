@@ -7,10 +7,11 @@ ROOT=Path(__file__).resolve().parents[1]
 ART=Path(os.environ.get('ORCAMENTO_COST_ARTIFACTS',r'C:\BI_Granja\Automacao\Orcamento_Custo_Resumo_20261210'))
 class CostSummaryTest(unittest.TestCase):
  def test_periods_companies_missing_zero_and_layout(self):
-  payloads=json.loads((ART/'payloads.json').read_text(encoding='utf-8'))
+  payloads=json.loads((ART/'payloads.json').read_text(encoding='utf-8-sig'))
   with sync_playwright()as p:
    browser=p.chromium.launch(channel='msedge',headless=True)
    page=browser.new_page(viewport={'width':1440,'height':900})
+   inject_empty=[False]
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    page.add_init_script("sessionStorage.setItem('granjabi_auth_token','intercepted-test-only')")
    def route(r):
@@ -24,7 +25,14 @@ class CostSummaryTest(unittest.TestCase):
      r.fulfill(status=200,json=json.loads((ART/'dre-filtros.json').read_text(encoding='utf-8-sig')));return
     if u.path.endswith('/rendimento'):
      name='dre-multiple' if ',' in parse_qs(u.query).get('meses',[''])[0] else 'dre-day' if 'dia' in parse_qs(u.query) else 'dre'
-     r.fulfill(status=200,json=json.loads((ART/(name+'.json')).read_text(encoding='utf-8-sig')));return
+     response=json.loads((ART/(name+'.json')).read_text(encoding='utf-8-sig'))
+     if inject_empty[0]:
+      from copy import deepcopy
+      empty=deepcopy(response['periodos'][0]);empty['referencia']='2026-01-01'
+      for account in empty['contas']:
+       for cell in account['empresas'].values():cell['valor']=None;cell['percentual']=None
+      response['periodos'].insert(0,empty)
+     r.fulfill(status=200,json=response);return
     if u.path.endswith('/painel'):
      q=parse_qs(u.query);special=json.loads((ART/'executivo-filtros.json').read_text(encoding='utf-8-sig'))
      payload=special['day'] if 'dia' in q else special['filtered'] if q.get('meses',[''])[0]=='2026-10,2026-11,2026-12' else payloads[q['empresa'][0]]
@@ -59,6 +67,10 @@ class CostSummaryTest(unittest.TestCase):
     expected=page.evaluate("c=>{const e=document.createElement('span');e.style.color=c;return e.style.color}",color(total))
     self.assertEqual(page.locator('#accountTotal').evaluate('(e)=>e.style.color'),expected)
    page.locator('[data-account="200"]').click()
+   self.assertEqual(page.locator('#currentTitle').inner_text(),'dezembro de 2026')
+   self.assertEqual(page.locator('#previousTitle').inner_text(),'novembro de 2026')
+   self.assertEqual(page.locator('#lastYearTitle').inner_text(),'dezembro de 2025')
+   self.assertEqual(page.locator('.dre-filters-title').count(),0)
    for width,height in [(1920,1080),(1440,900),(1366,768),(900,950),(390,850)]:
     page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(150)
     overflow=page.evaluate("""()=>[...document.querySelectorAll('.kpi strong,.kpi small,.kpi>span')].filter(e=>{const p=e.closest('.kpi').getBoundingClientRect(),r=e.getBoundingClientRect();return r.right>p.right+1||r.bottom>p.bottom+1||r.top<p.top-1}).map(e=>e.id)""")
@@ -69,15 +81,20 @@ class CostSummaryTest(unittest.TestCase):
    page.locator('[data-close=help]').click()
    page.set_viewport_size({'width':1440,'height':900})
    page.locator('[data-view=rendimento]').click()
-   page.wait_for_function("document.querySelector('#context').textContent.startsWith('DRE · ')")
-   self.assertEqual(page.locator('#incomeRows tr').count(),232)
+   page.wait_for_function("document.querySelector('#context').textContent.startsWith('DRE Gerencial · ')")
+   self.assertLess(page.locator('#incomeRows tr').count(),232)
+   self.assertEqual(page.locator('#incomeRows tr').evaluate_all("rows=>rows.filter(r=>[...r.querySelectorAll('td')].slice(1).some(c=>c.textContent.trim()!=='—')).length"),page.locator('#incomeRows tr').count())
    self.assertIn('......DESPESAS COM PESSOAL',page.locator('#incomeRows').inner_text())
    page.locator('#dre-level summary').click()
+   self.assertEqual(page.locator('#dre-level .dre-option input:not([data-all]):checked').count(),4)
+   page.locator('#dre-level input[data-all]').uncheck()
    page.locator('#dre-level input[value="1"]').check()
-   self.assertEqual(page.locator('#incomeRows tr').count(),18)
+   self.assertGreater(page.locator('#incomeRows tr').count(),0)
+   self.assertLessEqual(page.locator('#incomeRows tr').count(),18)
    self.assertEqual(page.locator('#incomeRows tr:not([data-grau="1"])').count(),0)
    page.locator('#dre-level input[data-all]').check()
-   self.assertEqual(page.locator('#incomeRows tr').count(),232)
+   self.assertLess(page.locator('#incomeRows tr').count(),232)
+   self.assertEqual(page.locator('#incomeRows tr').evaluate_all("rows=>rows.filter(r=>[...r.querySelectorAll('td')].slice(1).some(c=>c.textContent.trim()!=='—')).length"),page.locator('#incomeRows tr').count())
    page.locator('#dre-level summary').click()
    self.assertTrue(page.locator('#error').is_hidden())
    self.assertTrue(page.locator('#content').is_hidden())
@@ -122,7 +139,7 @@ class CostSummaryTest(unittest.TestCase):
    page.locator('.income-scroll').evaluate('(e)=>{e.scrollTop=0;e.scrollLeft=0}')
    page.screenshot(path=str(ART/'dre-separacao-meses.png'),full_page=True)
    page.locator('#dre-day summary').click()
-   page.locator('#dre-day input[value="2026-12-10"]').check()
+   page.locator('#dre-day input[value="2026-12-10"]').click()
    page.wait_for_function("!document.querySelector('#loading').hidden===false")
    page.locator('#dreClear').click()
    page.wait_for_function("document.querySelector('#incomeHead tr').children.length===2")
@@ -144,10 +161,11 @@ class CostSummaryTest(unittest.TestCase):
    self.assertNotIn('Conferência de Fretes',page.locator('#navigation').inner_text())
    page.locator('#closeMenu').click()
    page.locator('#dre-month summary').click()
+   page.locator('#dre-month input[data-all]').uncheck()
    for m in ['10','11','12']:page.locator('#dre-month input[value="'+m+'"]').check()
    page.wait_for_function("echarts.getInstanceByDom(document.getElementById('revenueChart')).getOption().series[0].data.length===3")
    page.locator('#dre-day summary').click()
-   page.locator('#dre-day input[value="2026-12-10"]').check()
+   page.locator('#dre-day input[value="2026-12-10"]').click()
    page.wait_for_function("echarts.getInstanceByDom(document.getElementById('revenueChart')).getOption().series[0].data.length===1")
    page.locator('#dreClear').click()
    page.wait_for_function("echarts.getInstanceByDom(document.getElementById('revenueChart')).getOption().series[0].data.length===12")
@@ -161,6 +179,12 @@ class CostSummaryTest(unittest.TestCase):
    page.locator('[data-view=rendimento]').click()
    page.wait_for_function("!document.querySelector('#incomeContent').hidden")
    self.assertTrue(page.locator('#cashFlowContent').is_hidden())
+   inject_empty[0]=True
+   page.locator('#refresh').click()
+   page.wait_for_function("document.querySelector('#loading').hidden")
+   self.assertNotIn('Janeiro',page.locator('#incomeHead').inner_text())
+   self.assertNotIn('1070',page.locator('#incomeRows .dre-code').all_text_contents())
+   self.assertIn('1050',page.locator('#incomeRows .dre-code').all_text_contents(),'Zero registrado deve permanecer')
    self.assertEqual(errors,[])
    browser.close()
 if __name__=='__main__':unittest.main()

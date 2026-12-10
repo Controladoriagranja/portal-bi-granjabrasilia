@@ -36,7 +36,7 @@ def serial(value):
 def build(rows, reference, selected_months=None):
     current = reference.replace(day=1)
     previous = month_shift(current, -1)
-    year_previous = month_shift(previous, -12)
+    year_previous = month_shift(current, -12)
     chart_months = selected_months or [month_shift(current, i) for i in range(-11, 1)]
     year_months = [date(current.year, i, 1) for i in range(1, current.month + 1)]
     by_month = {}
@@ -61,7 +61,7 @@ def build(rows, reference, selected_months=None):
     annual_values = {code:sum((by_month[m]['valores'][code] for m in year_months if m in by_month), ZERO) if not missing else None for code in ACCOUNTS}
     return serial({'referencia':reference, 'atualizado_em':max((r['carregado_em'] for r in rows), default=None),
         'ano':current.year, 'meses_ausentes_ano':missing, 'acumulados':{'ano':{'valores':annual_values,'meses_disponiveis':len(year_months)-len(missing),'meses_esperados':len(year_months)},
-        'mes_atual':point(current),'mes_anterior':point(previous),'mes_anterior_ano_anterior':point(year_previous)},
+        'mes_atual':point(current),'mes_anterior':point(previous),'mes_atual_ano_anterior':point(year_previous),'mes_anterior_ano_anterior':point(year_previous)},
         'mensal':[point(m) for m in chart_months], 'quantidade_areas':len({r['area'] for r in rows})})
 
 def mappings():
