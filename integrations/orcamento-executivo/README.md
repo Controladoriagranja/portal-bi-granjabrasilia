@@ -39,3 +39,21 @@ não o movimento financeiro isolado do dia. Sem Dia, usa `acompanhamento_atual`;
 com Dia, usa a última carga confirmada daquela referência e competência. Uma
 competência sem carga nessa data aparece sem dados, nunca como zero estimado.
 `/filtros-dre` e `/rendimento` permanecem sob a mesma autorização administrativa.
+
+
+## Verificação obrigatória da publicação
+
+Não substituir este módulo por cópias antigas que contenham apenas `/painel`.
+A interface também depende de `/rendimento` e `/filtros-dre`, e `/painel` deve
+aceitar `meses` e `dia`. Em 10/12/2026 foi identificada a regressão para uma
+versão sem essas rotas. O módulo completo foi restaurado no serviço local.
+O Dockerfile ativo recebeu esta verificação, após os comandos COPY:
+
+```dockerfile
+RUN python -c "from servico_zootecnico import app; paths={r.path for r in app.routes}; required={'/api/controladoria/orcamento-executivo/'+p for p in ('painel','rendimento','filtros-dre')}; assert required<=paths, 'Rotas obrigatorias ausentes: '+str(required-paths)"
+```
+
+Preservar a verificação ao atualizar o Dockerfile compartilhado. Depois de
+recriar somente o serviço `zootecnico`, conferir as três rotas e a consulta
+por meses no processo em execução; compilar uma imagem não atualiza por si
+só o contêiner existente.
