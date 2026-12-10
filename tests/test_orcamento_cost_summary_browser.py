@@ -1,0 +1,48 @@
+"""Validate summary values/filters with intercepted API responses, no live writes."""
+import json,mimetypes,os,unittest
+from pathlib import Path
+from urllib.parse import urlsplit,parse_qs
+from playwright.sync_api import sync_playwright
+ROOT=Path(__file__).resolve().parents[1]
+ART=Path(os.environ.get('ORCAMENTO_COST_ARTIFACTS',r'C:\BI_Granja\Automacao\Orcamento_Custo_Resumo_20261210'))
+class CostSummaryTest(unittest.TestCase):
+ def test_periods_companies_missing_zero_and_layout(self):
+  payloads=json.loads((ART/'payloads.json').read_text(encoding='utf-8'))
+  with sync_playwright()as p:
+   browser=p.chromium.launch(channel='msedge',headless=True)
+   page=browser.new_page(viewport={'width':1440,'height':900})
+   errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+   page.add_init_script("sessionStorage.setItem('granjabi_auth_token','intercepted-test-only')")
+   def route(r):
+    u=urlsplit(r.request.url)
+    if u.hostname=='localhost':
+     file=ROOT/u.path.lstrip('/')
+     if file.is_dir():file=file/'index.html'
+     if not file.is_file():r.fulfill(status=404,body='');return
+     r.fulfill(status=200,body=file.read_bytes(),content_type=mimetypes.guess_type(str(file))[0]or'application/octet-stream');return
+    if u.path.endswith('/painel'):
+     r.fulfill(status=200,json=payloads[parse_qs(u.query)['empresa'][0]]);return
+    r.fulfill(status=404,body='')
+   page.route('**/*',route)
+   page.goto('http://localhost/controladoria/orcamento/')
+   ids={'annual':'ano','current':'mes_atual','previous':'mes_anterior','lastYear':'mes_anterior_ano_anterior'}
+   for company,payload in payloads.items():
+    page.locator('[data-company='+company+']').click()
+    page.wait_for_function("name=>document.querySelector('#context').textContent.startsWith(name)",arg=payload['empresa_nome'])
+    for ident,key in ids.items():
+     for suffix,code in [('', '200'),('Cost','300')]:
+      value=payload['acumulados'][key]['valores'][code]
+      expected=page.evaluate("v=>v==null?'Sem dados':new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:2}).format(v)",None if value is None else abs(value)if code=='300'else value)
+      self.assertEqual(page.locator('#'+ident+suffix).inner_text(),expected)
+   page.locator('[data-company=grupo]').click()
+   page.wait_for_function("document.querySelector('#context').textContent.startsWith('Grupo Brasília')")
+   for width,height in [(1920,1080),(1440,900),(1366,768),(900,950),(390,850)]:
+    page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(150)
+    overflow=page.evaluate("""()=>[...document.querySelectorAll('.kpi strong')].filter(e=>{const p=e.closest('.kpi').getBoundingClientRect(),r=e.getBoundingClientRect();return r.right>p.right+1||r.bottom>p.bottom+1}).map(e=>e.id)""")
+    self.assertEqual(overflow,[],(width,overflow))
+    self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+    page.screenshot(path=str(ART/('summary-'+str(width)+'.png')),full_page=True)
+   page.locator('#openHelp').click();self.assertIn('conta 300',page.locator('#help').inner_text())
+   self.assertEqual(errors,[])
+   browser.close()
+if __name__=='__main__':unittest.main()

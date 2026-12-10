@@ -40,3 +40,11 @@
 [data-theme=dark] .view-switch button[aria-pressed=true],[data-theme=dark] .income-panel h2{color:#f3b3c0}
 @media(max-width:1000px){.income-panel{min-height:450px;max-height:75vh}.filter-actions{gap:6px}.income-panel .account-cell{width:260px;min-width:260px}}
 @media(max-width:700px){.filter-actions{margin-left:0}.income-panel>header{align-items:start;flex-direction:column}.income-panel .account-cell{width:210px;min-width:210px}.company-filter{min-width:200px}}
+
+/* Receita e custo utilizam os mesmos períodos, sem aumentar a coluna lateral. */
+.kpi{gap:5px;padding:8px 0}
+.kpi-amount{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kpi .kpi-value-label{font-size:9px;color:var(--muted);line-height:1.25}
+.kpi .kpi-cost strong{font-size:clamp(17px,1.15vw,21px);color:var(--muted);letter-spacing:-.4px}
+@media(max-width:1250px){.kpi .kpi-cost strong{font-size:18px}}
+@media(max-width:1000px) and (min-width:701px){.kpi strong,.kpi .kpi-cost strong{font-size:17px}.kpi{gap:4px;padding:6px 0}.kpi small{font-size:10px}}
