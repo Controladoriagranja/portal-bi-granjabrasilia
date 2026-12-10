@@ -94,3 +94,7 @@
 /* Cabeçalho e valores compartilham a superfície de rolagem, sem camada vertical fixa. */
 .income-panel thead th{top:auto!important;transform:none;transition:none;animation:none}
 .income-panel thead{transform:none;transition:none;animation:none}
+
+/* Fundo contínuo por competência, no mesmo padrão dos blocos do PCP. */
+#incomeTable .month-white{background:var(--bg)}
+#incomeTable .month-beige{background:var(--stripe)}
