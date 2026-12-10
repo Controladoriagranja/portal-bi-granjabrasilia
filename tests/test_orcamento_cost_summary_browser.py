@@ -20,8 +20,11 @@ class CostSummaryTest(unittest.TestCase):
      if file.is_dir():file=file/'index.html'
      if not file.is_file():r.fulfill(status=404,body='');return
      r.fulfill(status=200,body=file.read_bytes(),content_type=mimetypes.guess_type(str(file))[0]or'application/octet-stream');return
+    if u.path.endswith('/filtros-dre'):
+     r.fulfill(status=200,json=json.loads((ART/'dre-filtros.json').read_text(encoding='utf-8-sig')));return
     if u.path.endswith('/rendimento'):
-     r.fulfill(status=200,json=json.loads((ART/'dre.json').read_text(encoding='utf-8-sig')));return
+     name='dre-multiple' if ',' in parse_qs(u.query).get('meses',[''])[0] else 'dre-day' if 'dia' in parse_qs(u.query) else 'dre'
+     r.fulfill(status=200,json=json.loads((ART/(name+'.json')).read_text(encoding='utf-8-sig')));return
     if u.path.endswith('/painel'):
      r.fulfill(status=200,json=payloads[parse_qs(u.query)['empresa'][0]]);return
     r.fulfill(status=404,body='')
@@ -75,11 +78,31 @@ class CostSummaryTest(unittest.TestCase):
     page.wait_for_timeout(100)
     page.screenshot(path=str(ART/('dre-compacta-'+str(width)+'.png')),full_page=True)
    page.set_viewport_size({'width':1440,'height':900})
-   page.locator('#companyFilter summary').click()
-   page.locator('[data-income-company=salome]').uncheck()
+   page.locator('#dre-company summary').click()
+   page.locator('#dre-company input[value=salome]').uncheck()
    self.assertEqual(page.locator('#incomeHead tr').nth(1).locator('th').count(),4)
+   page.locator('#dre-month summary').click()
+   page.locator('#dre-month input[value="11"]').check()
+   page.wait_for_function("document.querySelector('#incomeHead tr').children.length===3")
+   self.assertEqual(page.locator('#incomeHead tr').nth(1).locator('th').count(),8)
+   self.assertEqual(page.locator('#incomeRows tr').first.locator('td').count(),17)
+   page.locator('#dre-day summary').click()
+   page.locator('#dre-day input[value="2026-12-10"]').check()
+   page.wait_for_function("!document.querySelector('#loading').hidden===false")
+   page.locator('#dreClear').click()
+   page.wait_for_function("document.querySelector('#incomeHead tr').children.length===2")
+   page.locator('#dre-company summary').click()
+   page.locator('#dre-company input[type=search]').fill('Salomé')
+   self.assertEqual(page.locator('#dre-company .dre-option:not(.dre-all):visible').count(),1)
+   page.screenshot(path=str(ART/'dre-filtro-pcp.png'),full_page=True)
+   page.locator('#dre-company input[type=search]').fill('')
+   page.locator('#dre-company summary').click()
+   page.screenshot(path=str(ART/'dre-layout-pcp.png'),full_page=True)
+   self.assertTrue(page.locator('#executiveReference').is_hidden())
    page.locator('[data-view=orcamento]').click()
    page.wait_for_function("!document.querySelector('#content').hidden")
+   self.assertTrue(page.locator('#dreFilters').is_hidden())
+   self.assertTrue(page.locator('#executiveReference').is_visible())
    self.assertEqual(errors,[])
    browser.close()
 if __name__=='__main__':unittest.main()

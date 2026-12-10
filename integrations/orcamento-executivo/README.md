@@ -30,3 +30,12 @@ Rota autenticada: `GET /api/controladoria/orcamento-executivo/painel?empresa=gru
 - Usa a atualização existente do orçamento. Não cria nova coleta nem altera agendamentos.
 
 Validação realizada: cálculos unitários, controle administrativo, consolidação das quatro empresas com dados reais em 12 meses e seis contas; navegador Edge desktop e larguras 390/320 px; manutenção da última consulta durante carregamento e erro.
+
+
+DRE: filtros Ano e Mês permitem comparar até 24 competências lado a lado. Empresa
+mantém as cinco opções anteriores. Dia seleciona uma data de referência disponível
+em `orcamento_html.cargas`: os valores são o acumulado mensal daquele arquivo,
+não o movimento financeiro isolado do dia. Sem Dia, usa `acompanhamento_atual`;
+com Dia, usa a última carga confirmada daquela referência e competência. Uma
+competência sem carga nessa data aparece sem dados, nunca como zero estimado.
+`/filtros-dre` e `/rendimento` permanecem sob a mesma autorização administrativa.

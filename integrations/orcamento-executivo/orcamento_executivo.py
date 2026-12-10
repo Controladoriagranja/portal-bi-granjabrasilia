@@ -126,17 +126,42 @@ def criar_router_orcamento_executivo(banco):
         return {'ok':True, 'empresa':empresa, 'empresa_nome':COMPANIES[empresa], 'empresas':COMPANIES, 'contas':ACCOUNTS,
                 'configuracao_pendente':False, 'vinculos':mapping['areas'], 'base':serial(available), 'dados_ate':min(reference,max(current_refs)).isoformat() if current_refs else None,
                 'aviso':('Consolidado das áreas da base de orçamento. O vínculo por empresa aguarda confirmação.' if not mapping.get('completo') and empresa=='grupo' else ''), **result}
+    @router.get('/filtros-dre')
+    def filtros_dre():
+        with banco() as c:
+            periods=c.execute('SELECT DISTINCT mes,referencia FROM orcamento_html.cargas ORDER BY mes,referencia').fetchall()
+        return {'ok':True,'periodos':serial(periods),'empresas':COMPANIES}
+
     @router.get('/rendimento')
-    def rendimento(referencia: date|None=None):
+    def rendimento(referencia: date|None=None, meses: str|None=None, dia: date|None=None):
         today = datetime.now(ZoneInfo('America/Sao_Paulo')).date()
         reference = referencia or today
         if reference > today or reference.year < 2020: raise HTTPException(422, 'Referência inválida.')
+        try:
+            selected=sorted({date.fromisoformat(v+'-01') for v in meses.split(',')}) if meses else [reference.replace(day=1)]
+        except ValueError:
+            raise HTTPException(422,'Meses inválidos.')
+        if not selected or len(selected)>24 or any(m.year<2020 or m>today for m in selected) or (dia and dia>today):
+            raise HTTPException(422,'Selecione até 24 meses disponíveis, até a data atual.')
         mapping = mappings()['areas']
         ids = sorted({str(a) for v in mapping.values() for a in v})
         with banco() as c:
-            rows = c.execute('SELECT area,conta,descricao,realizado,referencia,carregado_em FROM orcamento_html.acompanhamento_atual WHERE mes=%s AND area=ANY(%s) AND conta=ANY(%s) ORDER BY ordem,area', [reference.replace(day=1), ids, DRE_CODES]).fetchall()
-        return {'ok': True, 'referencia': reference.replace(day=1).isoformat(), 'empresas': COMPANIES,
-                'atualizado_em': serial(max((r['carregado_em'] for r in rows), default=None)),
-                'dados_ate': serial(min(reference, max((r['referencia'] for r in rows), default=reference))) if rows else None,
-                'contas': build_rendimento(rows, mapping), 'quantidade_areas': len({r['area'] for r in rows})}
+            if dia:
+                rows=c.execute("""WITH escolhidas AS (SELECT DISTINCT ON (mes) id,mes,referencia,carregado_em
+                  FROM orcamento_html.cargas WHERE mes=ANY(%s) AND referencia=%s ORDER BY mes,carregado_em DESC,id DESC)
+                  SELECT r.mes,r.area,r.conta,r.descricao,r.realizado,c.referencia,c.carregado_em
+                  FROM orcamento_html.registros r JOIN escolhidas c ON c.id=r.carga_id
+                  WHERE r.area=ANY(%s) AND r.conta=ANY(%s) ORDER BY r.mes,r.ordem,r.area""",[selected,dia,ids,DRE_CODES]).fetchall()
+            else:
+                rows = c.execute('SELECT mes,area,conta,descricao,realizado,referencia,carregado_em FROM orcamento_html.acompanhamento_atual WHERE mes=ANY(%s) AND area=ANY(%s) AND conta=ANY(%s) ORDER BY mes,ordem,area', [selected, ids, DRE_CODES]).fetchall()
+        periods=[]
+        for m in selected:
+            current=[r for r in rows if r['mes']==m]
+            periods.append({'referencia':m.isoformat(),'dados_ate':serial(max((r['referencia'] for r in current),default=None)),
+                            'contas':build_rendimento(current,mapping),'quantidade_areas':len({r['area'] for r in current})})
+        first=periods[0]
+        return {'ok':True,'referencia':first['referencia'],'empresas':COMPANIES,
+                'atualizado_em':serial(max((r['carregado_em'] for r in rows),default=None)),
+                'dados_ate':first['dados_ate'],'contas':first['contas'],'quantidade_areas':len({r['area'] for r in rows}),
+                'periodos':periods,'dia_consulta':serial(dia)}
     return router
