@@ -36,6 +36,22 @@ class CostSummaryTest(unittest.TestCase):
       self.assertEqual(page.locator('#'+ident+suffix).inner_text(),expected)
    page.locator('[data-company=grupo]').click()
    page.wait_for_function("document.querySelector('#context').textContent.startsWith('Grupo Brasília')")
+   for code in ['200','300','400','700','750','900']:
+    page.locator('[data-account="'+code+'"]').click()
+    points=page.evaluate("echarts.getInstanceByDom(document.getElementById('accountChart')).getOption().series[0].data")
+    def color(value):
+     if value is None:return '#64748b'
+     if code=='200':return '#168cff'
+     if code in ('300','400'):return '#d62839'
+     return '#d62839'if value<0 else '#168cff'if value>0 else '#64748b'
+    for point,month in zip(points,payloads['grupo']['mensal']):
+     self.assertEqual(point['value'],month['valores'][code])
+     self.assertEqual(point['itemStyle']['color'],color(point['value']))
+     self.assertEqual(point['label']['backgroundColor'],color(point['value']))
+    total=sum(month['valores'][code]for month in payloads['grupo']['mensal']if month['disponivel'])
+    expected=page.evaluate("c=>{const e=document.createElement('span');e.style.color=c;return e.style.color}",color(total))
+    self.assertEqual(page.locator('#accountTotal').evaluate('(e)=>e.style.color'),expected)
+   page.locator('[data-account="200"]').click()
    for width,height in [(1920,1080),(1440,900),(1366,768),(900,950),(390,850)]:
     page.set_viewport_size({'width':width,'height':height});page.wait_for_timeout(150)
     overflow=page.evaluate("""()=>[...document.querySelectorAll('.kpi strong,.kpi small,.kpi>span')].filter(e=>{const p=e.closest('.kpi').getBoundingClientRect(),r=e.getBoundingClientRect();return r.right>p.right+1||r.bottom>p.bottom+1||r.top<p.top-1}).map(e=>e.id)""")
