@@ -3072,7 +3072,7 @@ def api_auth_report_access():
     if not _usuario_e_admin(usuario):
         with engine.connect() as conn:
             restricted = conn.execute(text("SELECT titulo AS title,url FROM public.relatorios WHERE id=:report_id"),{"report_id":report_id}).mappings().first()
-        if restricted and user_management.admin_only_report(restricted):
+        if restricted and not user_management.report_role_allowed(restricted, usuario):
             response=jsonify({"ok":True,"allowed":False})
             response.headers["Cache-Control"]="no-store"
             return response

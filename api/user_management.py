@@ -41,13 +41,28 @@ def admin_only_report(report):
     path=urlsplit(str(report.get('url') or '')).path.lower().rstrip('/')
     title=''.join(c for c in unicodedata.normalize('NFKD',str(report.get('title') or report.get('titulo') or '')) if not unicodedata.combining(c)).strip().lower()
     return (path in {'/portal-bi-granjabrasilia/controladoria','/portal-bi-granjabrasilia/controladoria/index.html'}
-            or path in {'/portal-bi-granjabrasilia/controladoria/orcamento','/portal-bi-granjabrasilia/controladoria/orcamento/index.html'}
-            or title in {'conferencia de fretes','orcamento executivo'})
+            or title == 'conferencia de fretes')
+
+
+def executive_report(report):
+    from urllib.parse import urlsplit
+    path = urlsplit(str(report.get('url') or '')).path.lower().rstrip('/')
+    return path in {'/portal-bi-granjabrasilia/controladoria/orcamento', '/portal-bi-granjabrasilia/controladoria/orcamento/index.html'} or str(report.get('title') or report.get('titulo') or '').strip().casefold() in {'orçamento executivo', 'orcamento executivo', 'econômico financeiro', 'economico financeiro'}
+
+
+def report_role_allowed(report, user):
+    if is_admin(user):
+        return True
+    if admin_only_report(report):
+        return False
+    if executive_report(report):
+        return any(str(user.get(key) or '').strip().lower() in {'director', 'diretor'} for key in ('role', 'perfil'))
+    return True
 
 
 def portal_data(data, user):
     if not is_admin(user):
-        data={**data,'reports':[r for r in data.get('reports',[]) if not admin_only_report(r)]}
+        data={**data,'reports':[r for r in data.get('reports',[]) if report_role_allowed(r,user)]}
     if not management_only(user):
         return data
     # Apenas metadados necessários para gerenciar usuários, sem URLs dos BIs.

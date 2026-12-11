@@ -15,12 +15,12 @@ ACCOUNTS = {'200':'Receita operacional líquida','300':'Custo dos produtos e ser
 ZERO = Decimal(0)
 
 def admin(user):
-    return user.get('isAdmin') is True or str(user.get('role') or '').strip().lower() == 'admin' or str(user.get('perfil') or '').strip().lower() == 'admin'
+    return user.get('isAdmin') is True or str(user.get('role') or '').strip().lower() in {'admin', 'director', 'diretor'} or str(user.get('perfil') or '').strip().lower() in {'admin', 'director', 'diretor'}
 
 async def authorize(request: Request):
     user = await run_in_threadpool(identity, request)
     if not admin(user):
-        raise HTTPException(403, 'Dashboard de orçamento disponível somente para administradores.')
+        raise HTTPException(403, 'Econômico Financeiro disponível somente para administradores e diretores.')
 
 def month_shift(month, offset):
     n = month.year * 12 + month.month - 1 + offset

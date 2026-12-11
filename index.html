@@ -5848,13 +5848,23 @@ function canAccessGeneralView(u) { return Boolean(u && (['admin', 'director', 'd
 function isAdminOnlyReport(report) {
   const title=String(report?.title||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
   let path='';try{path=new URL(report?.url||'',location.href).pathname.toLowerCase().replace(/\/+$/,'');}catch(_){}
-  return ['conferencia de fretes','orcamento executivo'].includes(title)||['/portal-bi-granjabrasilia/controladoria','/portal-bi-granjabrasilia/controladoria/index.html','/portal-bi-granjabrasilia/controladoria/orcamento','/portal-bi-granjabrasilia/controladoria/orcamento/index.html'].includes(path);
+  return ['conferencia de fretes'].includes(title)||['/portal-bi-granjabrasilia/controladoria','/portal-bi-granjabrasilia/controladoria/index.html'].includes(path);
+}
+function isExecutiveReport(report) {
+  const title=String(report?.title||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+  let path='';try{path=new URL(report?.url||'',location.href).pathname.toLowerCase().replace(/\/+$/,'');}catch(_){}
+  return ['orcamento executivo','economico financeiro'].includes(title)||['/portal-bi-granjabrasilia/controladoria/orcamento','/portal-bi-granjabrasilia/controladoria/orcamento/index.html'].includes(path);
+}
+function reportRoleAllowed(report,u) {
+  if(u.role==='admin') return true;
+  if(isAdminOnlyReport(report)) return false;
+  return !isExecutiveReport(report)||['director','diretor'].includes(u.role);
 }
 function getUserReports() {
   if (isUserManagementOnly()) return [];
   const u = currentUser;
   if (!u) return [];
-  const reports = db.reports.filter(r=>u.role==='admin'||!isAdminOnlyReport(r));
+  const reports = db.reports.filter(r=>reportRoleAllowed(r,u));
   if (canAccessGeneralView(u)) {
     const base = u.role === 'admin' || u.role === 'director' ? reports : (u.reportAccessMode === 'specific' ? reports.filter(r => (u.reportIds || []).map(Number).includes(Number(r.id))) : reports.filter(r => (u.sectors || []).includes(r.sector)));
     return base;
@@ -5880,7 +5890,7 @@ function canOpenReportPage(reportId, pageId = '') {
   if (!u) return false;
   if (Number(reportId) === GENERAL_ADMIN_REPORT.id) return canAccessGeneralView(u);
   const report=db.reports.find(r=>Number(r.id)===Number(reportId));
-  if (report&&isAdminOnlyReport(report)&&u.role!=='admin') return false;
+  if (report&&!reportRoleAllowed(report,u)) return false;
   if (u.role === 'admin' || u.role === 'director') return true;
   return getUserReports().some(r => Number(r.id) === Number(reportId));
 }
