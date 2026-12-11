@@ -6776,6 +6776,53 @@ async function addUser(button=null) {
 // ═══════════════════════════════════════
 // REPORTS MANAGER
 // ═══════════════════════════════════════
+// Ordenação administrativa persistida no banco, sem alterar IDs ou permissões.
+let catalogOrderBusy = false;
+function catalogOrderButtons(tipo, index, total, rowIndex) {
+  const label = tipo === 'setores' ? 'setor' : 'relatório';
+  return [-1, 1].map(delta => {
+    const disabled = catalogOrderBusy || index + delta < 0 || index + delta >= total;
+    const action = delta < 0 ? 'Subir' : 'Descer';
+    return `<button type="button" class="action-btn edit" ${disabled ? 'disabled' : ''} aria-label="${action} ${label}" title="${action} ${label}" onclick="moveCatalogItem('${tipo}',${rowIndex},${delta},this)">${delta < 0 ? '↑' : '↓'}</button>`;
+  }).join(' ');
+}
+async function moveCatalogItem(tipo, rowIndex, delta, button) {
+  if (catalogOrderBusy || currentUser?.role !== 'admin' || ![-1,1].includes(delta)) return;
+  let anterior, index, setor;
+  if (tipo === 'setores') {
+    anterior = [...SECTORS];
+    index = rowIndex;
+  } else if (tipo === 'relatorios') {
+    const item = db.reports[rowIndex];
+    if (!item || !SECTORS.includes(item.sector)) return;
+    setor = item.sector;
+    anterior = db.reports.filter(r => r.sector === setor).map(r => Number(r.dbId || r.id));
+    index = anterior.indexOf(Number(item.dbId || item.id));
+  } else return;
+  const next = index + delta;
+  if (index < 0 || next < 0 || next >= anterior.length) return;
+  const ordem = [...anterior];
+  [ordem[index], ordem[next]] = [ordem[next], ordem[index]];
+  catalogOrderBusy = true;
+  setButtonBusy(button, true, 'Salvando...');
+  try {
+    const resposta = await portalApiRequest('/api/admin/ordem-catalogo', {
+      method:'PATCH', body:JSON.stringify({tipo, setor, anterior, ordem})
+    });
+    if (!resposta?.data) throw new Error('Não foi possível confirmar a nova ordem. Recarregue o Portal.');
+    applyPortalDataResponse(resposta.data);
+    refreshAdminCrudViews();
+    showToast('Ordem atualizada!', 'success');
+  } catch (erro) {
+    showToast(erro?.message || 'Não foi possível salvar a ordem.', 'error');
+  } finally {
+    catalogOrderBusy = false;
+    setButtonBusy(button, false);
+    renderReportsMgr();
+    renderSectorsList();
+  }
+}
+
 function renderReportsMgr() {
   const el = document.getElementById('reportsMgrTable');
   const count = document.getElementById('rMgrCount');
@@ -6785,8 +6832,12 @@ function renderReportsMgr() {
     return;
   }
   el.innerHTML = `<table><thead><tr>
-    <th>Título / Descrição</th><th>Setor</th><th>Incorporação Power BI</th><th>Última atualização</th><th style="text-align:center">Ações</th>
-  </tr></thead><tbody>${db.reports.map(r => `<tr>
+    <th>Ordem no setor</th><th>Título / Descrição</th><th>Setor</th><th>Incorporação Power BI</th><th>Última atualização</th><th style="text-align:center">Ações</th>
+  </tr></thead><tbody>${db.reports.map((r, rowIndex) => {
+    const group = db.reports.filter(item => item.sector === r.sector);
+    const index = group.indexOf(r);
+    return `<tr>
+    <td style="white-space:nowrap">${index+1} ${SECTORS.includes(r.sector) ? catalogOrderButtons('relatorios',index,group.length,rowIndex) : ''}</td>
     <td>
       <strong>${r.title}</strong>
       ${r.desc ? `<br><span style="font-size:12px;color:var(--text-muted)">${r.desc}</span>` : ''}
@@ -6801,7 +6852,7 @@ function renderReportsMgr() {
       <button class="action-btn approve" onclick="testReport(${r.id})" title="Testar abertura">👁 Testar</button>
       <button class="action-btn block" onclick="confirmRemoveReport(${r.id}, this)">✕ Excluir</button>
     </td>
-  </tr>`).join('')}</tbody></table>`;
+  </tr>`; }).join('')}</tbody></table>`;
 }
 
 function openAddReport() {
@@ -6886,6 +6937,7 @@ async function saveEditReport(button=null) {
   const r = db.reports.find(x => Number(x.id) === Number(id));
   if (!r) { showToast('Relatório não encontrado.', 'error'); return; }
   const dbId = Number(r.dbId || r.id);
+  if (sector !== r.sector && !confirm('Mudar o setor deste relatório? O acesso por setor poderá mudar. Permissões específicas do relatório serão preservadas.')) return;
 
   setButtonBusy(button || document.getElementById('saveEditReportBtn'), true, 'Salvando...');
   try {
@@ -10574,15 +10626,17 @@ function renderSectorsList() {
   if (!el) return;
   if (count) count.textContent = SECTORS.length + ' setor' + (SECTORS.length !== 1 ? 'es' : '');
   const defaults = ['logistica','pcp','comercial','financeiro','rh','operacional','ti','marketing','diretoria'];
-  el.innerHTML = SECTORS.map(s => {
+  el.innerHTML = SECTORS.map((s,index) => {
     const isDefault = defaults.includes(s);
     const rCount = db.reports.filter(r => r.sector === s).length;
     const uCount = db.users.filter(u => u.sectors && u.sectors.includes(s)).length;
     const c = sectorColor(s);
     return `<div class="sector-row">
+      <span style="font-size:12px;color:var(--text-muted)">${index+1}</span>
       <div class="sector-dot" style="background:${c}"></div>
       <div class="sector-name">${escTicket(sectorLabel(s))}</div>
       <div class="sector-meta">${rCount} relatório${rCount!==1?'s':''} · ${uCount} usuário${uCount!==1?'s':''}</div>
+      ${catalogOrderButtons('setores',index,SECTORS.length,index)}
       <button class="action-btn edit" onclick="editSector('${s}', this)">✏ Editar</button>
       ${isDefault
         ? '<span style="font-size:11px;color:var(--text-dim);padding:3px 8px">padrão</span>'

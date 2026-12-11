@@ -2317,7 +2317,7 @@ def carregar_portal_data_neon():
             SELECT id, codigo, nome, label, cor
             FROM setores
             WHERE ativo = TRUE
-            ORDER BY id
+            ORDER BY ordem ASC NULLS LAST, id
         """)).mappings().all()
 
         setores = [r["codigo"] for r in setores_rows if r.get("codigo")]
@@ -2420,7 +2420,8 @@ def carregar_portal_data_neon():
                 s.codigo AS setor
             FROM relatorios r
             LEFT JOIN setores s ON s.id = r.setor_id
-            ORDER BY r.id
+            ORDER BY s.ordem ASC NULLS LAST, s.id ASC NULLS LAST,
+                     r.ordem ASC NULLS LAST, r.id
         """)).mappings():
             reports.append({
                 "id": r["legacy_id"] if r["legacy_id"] is not None else r["id"],
@@ -2681,6 +2682,7 @@ def salvar_portal_data_neon(payload, actor=None):
                     SET legacy_id = COALESCE(:legacy_id, legacy_id),
                         titulo = :titulo,
                         descricao = :descricao,
+                        ordem = CASE WHEN setor_id IS DISTINCT FROM :setor_id THEN NULL ELSE ordem END,
                         setor_id = :setor_id,
                         url = :url,
                         atualizado_em = COALESCE(:atualizado_em, NOW())
@@ -3545,6 +3547,57 @@ def api_admin_usuario_password(usuario_id):
         return jsonify({"ok": False, "erro": "Erro interno ao redefinir a senha."}), 500
 
 
+@app.route("/api/admin/ordem-catalogo", methods=["PATCH"])
+def api_admin_ordem_catalogo():
+    usuario_atual, erro = _admin_atual_ou_resposta()
+    if erro:
+        return erro
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"ok": False, "erro": "Payload inválido."}), 400
+    tipo, anterior, nova = body.get("tipo"), body.get("anterior"), body.get("ordem")
+    if tipo not in ("setores", "relatorios") or not isinstance(anterior, list) or not isinstance(nova, list):
+        return jsonify({"ok": False, "erro": "Ordem inválida."}), 400
+    valid = (lambda x: isinstance(x, str) and bool(x)) if tipo == "setores" else (lambda x: type(x) is int and x > 0)
+    if (not anterior or not all(valid(x) for x in anterior + nova)
+            or len(set(anterior)) != len(anterior) or len(set(nova)) != len(nova)
+            or set(anterior) != set(nova)):
+        return jsonify({"ok": False, "erro": "Informe cada item exatamente uma vez."}), 400
+    try:
+        with engine.begin() as conn:
+            if tipo == "setores":
+                conn.execute(text("LOCK TABLE public.setores IN SHARE ROW EXCLUSIVE MODE"))
+                atual = list(conn.execute(text("""
+                    SELECT codigo FROM public.setores WHERE ativo = TRUE
+                    ORDER BY ordem ASC NULLS LAST, id
+                """)).scalars())
+                sql = "UPDATE public.setores SET ordem = :pos WHERE codigo = :item AND ativo = TRUE"
+                params = {}
+            else:
+                setor = body.get("setor")
+                if not isinstance(setor, str) or not setor:
+                    return jsonify({"ok": False, "erro": "Informe o setor."}), 400
+                conn.execute(text("LOCK TABLE public.setores IN SHARE MODE"))
+                conn.execute(text("LOCK TABLE public.relatorios IN SHARE ROW EXCLUSIVE MODE"))
+                sid = conn.execute(text("SELECT id FROM public.setores WHERE codigo = :setor AND ativo = TRUE"),
+                                   {"setor": setor}).scalar()
+                if sid is None:
+                    return jsonify({"ok": False, "erro": "Setor inválido ou inativo."}), 400
+                atual = list(conn.execute(text("""
+                    SELECT id FROM public.relatorios WHERE setor_id = :sid
+                    ORDER BY ordem ASC NULLS LAST, id
+                """), {"sid": sid}).scalars())
+                sql = "UPDATE public.relatorios SET ordem = :pos WHERE id = :item AND setor_id = :sid"
+                params = {"sid": sid}
+            if atual != anterior:
+                return jsonify({"ok": False, "erro": "A lista mudou. Recarregue o Portal antes de reordenar."}), 409
+            conn.execute(text(sql), [{**params, "pos": i, "item": item} for i, item in enumerate(nova, 1)])
+        return jsonify({"ok": True, "data": carregar_portal_data_neon()})
+    except Exception as e:
+        log(f"Erro ao reordenar catálogo ({type(e).__name__})", "ERRO")
+        return jsonify({"ok": False, "erro": "Não foi possível salvar a ordem."}), 500
+
+
 @app.route("/api/admin/relatorios", methods=["POST"])
 def api_admin_relatorio_create():
     usuario_atual, erro = _admin_atual_ou_resposta()
@@ -3586,8 +3639,10 @@ def api_admin_relatorio_item(relatorio_id):
         return erro
     try:
         with engine.begin() as conn:
+            conn.execute(text("LOCK TABLE public.setores IN SHARE MODE"))
+            conn.execute(text("LOCK TABLE public.relatorios IN SHARE ROW EXCLUSIVE MODE"))
             existente = conn.execute(text("""
-                SELECT id, titulo FROM public.relatorios WHERE id = :id LIMIT 1
+                SELECT id, titulo, setor_id FROM public.relatorios WHERE id = :id LIMIT 1
             """), {"id": relatorio_id}).mappings().first()
             if not existente:
                 return jsonify({"ok": False, "erro": "Relatório não encontrado."}), 404
@@ -3612,13 +3667,25 @@ def api_admin_relatorio_item(relatorio_id):
                     return jsonify({"ok": False, "erro": "Setor inválido ou inativo."}), 400
                 conn.execute(text("""
                     UPDATE public.relatorios
-                    SET titulo = :titulo, descricao = :descricao, setor_id = :setor_id,
-                        url = :url, atualizado_em = NOW()
+                    SET titulo = :titulo, descricao = :descricao,
+                        ordem = CASE WHEN setor_id IS DISTINCT FROM :setor_id THEN NULL ELSE ordem END,
+                        setor_id = :setor_id, url = :url, atualizado_em = NOW()
                     WHERE id = :id
                 """), {
                     "id": relatorio_id, "titulo": titulo, "descricao": descricao,
                     "setor_id": int(setor_id), "url": url
                 })
+                if existente["setor_id"] != setor_id:
+                    conn.execute(text("""
+                        WITH posicoes AS (
+                            SELECT id, row_number() OVER (
+                                ORDER BY (id = :id), ordem ASC NULLS LAST, id
+                            ) AS pos
+                            FROM public.relatorios WHERE setor_id = :sid
+                        )
+                        UPDATE public.relatorios r SET ordem = p.pos
+                        FROM posicoes p WHERE r.id = p.id
+                    """), {"id": relatorio_id, "sid": setor_id})
 
         acao = "excluído" if request.method == "DELETE" else "atualizado"
         log(f"Relatório {relatorio_id} {acao} por {usuario_atual.get('email')}", "INFO")
@@ -3667,7 +3734,7 @@ def api_admin_setor_create():
                     return jsonify({"ok": False, "erro": "Já existe um setor com este nome/código."}), 400
                 conn.execute(text("""
                     UPDATE public.setores
-                    SET nome = :nome, label = :nome, cor = :cor, ativo = TRUE
+                    SET nome = :nome, label = :nome, cor = :cor, ativo = TRUE, ordem = NULL
                     WHERE id = :id
                 """), {"id": int(row["id"]), "nome": nome, "cor": cor})
             else:
