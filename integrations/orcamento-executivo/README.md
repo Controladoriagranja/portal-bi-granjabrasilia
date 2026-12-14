@@ -74,3 +74,10 @@ Conta sem registro no mês é exibida como traço, sem estimar zero.
 
 
 Apresentação da DRE Gerencial: meses e contas sem valor ou somente com zeros nas empresas selecionadas são ocultados. Contas com movimento em alguma seleção permanecem com seus valores originais. O comparativo anual do resumo usa o mesmo mês de referência no ano anterior (dezembro/2026 versus dezembro/2025), para receita e custo. A chave mes_atual_ano_anterior é a preferida; a chave antiga é mantida como alias compatível.
+
+
+## Acumulado anual da DRE Gerencial
+
+`GET /api/controladoria/orcamento-executivo/rendimento?agrupamento=anual&anos=2025,2026` retorna um período por ano, mantendo as contas, hierarquia e empresas da visão mensal. O padrão continua `agrupamento=mensal`. O anual não aceita `meses` ou `dia`: soma os meses disponíveis de cada ano selecionado, até o mês atual quando se trata do ano corrente. A resposta inclui quantidade de meses, meses esperados e faltantes e referência dos dados.
+
+Valores são somados por ano/área/conta, sem somar filhos novamente aos subtotais. Percentuais são recalculados sobre a receita líquida anual, preservando a regra de sinais do demonstrativo. Ausência de valor continua nula. Permissões de administradores/diretores preservadas. Validação de 14/12/2026: 4 testes de cálculo/validação/autorização, reconciliação de 2.320 células com a soma dos períodos mensais de 2025 e 2026, navegador desktop/mobile.

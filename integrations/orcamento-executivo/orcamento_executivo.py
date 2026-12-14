@@ -119,6 +119,28 @@ def build_rendimento(rows, mapping, plan):
         result.append({'conta': code, 'descricao': '.'*(3*(source['grau']-1))+source['descricao'].lstrip('. '), 'grau':source['grau'], 'nivel':source['grau'], 'superior':source['superior'], 'sequencia':source['sequencia'], 'ordem':len(result), 'totalizador': source['grau']==1 or source['total'], 'empresas': cells})
     return serial(result)
 
+
+def build_rendimento_anual(rows,mapping,plan,years,today):
+    grouped=defaultdict(dict);seen=set();months=defaultdict(set)
+    for r in rows:
+        identity=(r['mes'],r['area'],r['conta'])
+        if identity in seen:raise ValueError('Conta duplicada na base mensal de orçamento.')
+        seen.add(identity);year=r['mes'].year;key=(r['area'],r['conta']);months[year].add(r['mes'])
+        if key not in grouped[year]:grouped[year][key]={**r,'realizado':ZERO}
+        grouped[year][key]['realizado']+=r['realizado']
+    periods=[]
+    for year in sorted(years):
+        current=[r for r in rows if r['mes'].year==year]
+        expected={date(year,m,1)for m in range(1,(today.month if year==today.year else 12)+1)}
+        periods.append({'referencia':date(year,1,1).isoformat(),'ano':year,
+                        'dados_ate':serial(max((r['referencia']for r in current),default=None)),
+                        'contas':build_rendimento(list(grouped[year].values()),mapping,plan),
+                        'quantidade_areas':len({r['area']for r in current}),
+                        'quantidade_meses':len(months[year]),'meses_esperados':len(expected),
+                        'meses_faltantes':serial(sorted(expected-months[year]))})
+    return periods
+
+
 def criar_router_orcamento_executivo(banco):
     router = APIRouter(prefix='/api/controladoria/orcamento-executivo', dependencies=[Depends(authorize)], tags=['Orçamento executivo'])
     @router.get('/painel')
@@ -174,16 +196,23 @@ def criar_router_orcamento_executivo(banco):
         return {'ok':True,'periodos':serial(periods),'graus':[r['grau'] for r in levels],'empresas':COMPANIES}
 
     @router.get('/rendimento')
-    def rendimento(referencia: date|None=None, meses: str|None=None, dia: date|None=None):
+    def rendimento(referencia: date|None=None, meses: str|None=None, dia: date|None=None, agrupamento: str='mensal', anos: str|None=None):
         today = datetime.now(ZoneInfo('America/Sao_Paulo')).date()
         reference = referencia or today
         if reference > today or reference.year < 2020: raise HTTPException(422, 'Referência inválida.')
-        try:
-            selected=sorted({date.fromisoformat(v+'-01') for v in meses.split(',')}) if meses else [reference.replace(day=1)]
-        except ValueError:
-            raise HTTPException(422,'Meses inválidos.')
-        if not selected or len(selected)>24 or any(m.year<2020 or m>today for m in selected) or (dia and dia>today):
-            raise HTTPException(422,'Selecione até 24 meses disponíveis, até a data atual.')
+        if agrupamento not in ('mensal','anual'):raise HTTPException(422,'Agrupamento inválido.')
+        years=[]
+        if agrupamento=='anual':
+            if meses or dia:raise HTTPException(422,'O acumulado anual utiliza os anos completos disponíveis, sem filtro de mês ou dia.')
+            try:years=sorted({int(v)for v in anos.split(',')})if anos else[reference.year]
+            except ValueError:raise HTTPException(422,'Anos inválidos.')
+            if not years or len(years)>10 or any(y<2020 or y>today.year for y in years):raise HTTPException(422,'Selecione anos disponíveis, até o ano atual.')
+            selected=[date(y,m,1)for y in years for m in range(1,(today.month if y==today.year else 12)+1)]
+        else:
+            if anos:raise HTTPException(422,'O filtro de anos acumulados requer agrupamento anual.')
+            try:selected=sorted({date.fromisoformat(v+'-01') for v in meses.split(',')}) if meses else [reference.replace(day=1)]
+            except ValueError:raise HTTPException(422,'Meses inválidos.')
+            if not selected or len(selected)>24 or any(m.year<2020 or m>today for m in selected) or (dia and dia>today):raise HTTPException(422,'Selecione até 24 meses disponíveis, até a data atual.')
         mapping = mappings()['areas']
         ids = sorted({str(a) for v in mapping.values() for a in v})
         with banco() as c:
@@ -196,13 +225,14 @@ def criar_router_orcamento_executivo(banco):
                   WHERE r.area=ANY(%s) AND r.conta<>'AREA' ORDER BY r.mes,r.ordem,r.area""",[selected,dia,ids]).fetchall()
             else:
                 rows = c.execute("SELECT mes,area,conta,descricao,ordem,realizado,referencia,carregado_em FROM orcamento_html.acompanhamento_atual WHERE mes=ANY(%s) AND area=ANY(%s) AND conta<>'AREA' ORDER BY mes,ordem,area", [selected, ids]).fetchall()
-        periods=[]
-        for m in selected:
-            current=[r for r in rows if r['mes']==m]
-            periods.append({'referencia':m.isoformat(),'dados_ate':serial(max((r['referencia'] for r in current),default=None)),
-                            'contas':build_rendimento(current,mapping,plan),'quantidade_areas':len({r['area'] for r in current})})
+        periods=build_rendimento_anual(rows,mapping,plan,years,today)if agrupamento=='anual'else[]
+        if agrupamento=='mensal':
+            for m in selected:
+                current=[r for r in rows if r['mes']==m]
+                periods.append({'referencia':m.isoformat(),'dados_ate':serial(max((r['referencia'] for r in current),default=None)),
+                                'contas':build_rendimento(current,mapping,plan),'quantidade_areas':len({r['area'] for r in current})})
         first=periods[0]
-        return {'ok':True,'referencia':first['referencia'],'empresas':COMPANIES,
+        return {'ok':True,'agrupamento':agrupamento,'referencia':first['referencia'],'empresas':COMPANIES,
                 'atualizado_em':serial(max((r['carregado_em'] for r in rows),default=None)),
                 'dados_ate':first['dados_ate'],'contas':first['contas'],'quantidade_areas':len({r['area'] for r in rows}),
                 'periodos':periods,'ordem_contas':[r['conta'] for r in dre_plan_order(plan)],'dia_consulta':serial(dia)}
