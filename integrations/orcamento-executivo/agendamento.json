@@ -1,0 +1,16 @@
+{
+  "hora": "00:30",
+  "frequencia": "DIARIA",
+  "execucoes_por_dia": 1,
+  "primeira_execucao": "2026-12-16",
+  "contas_permitidas": [
+    1,
+    2,
+    3
+  ],
+  "espera_maxima_segundos": 7200,
+  "intervalo_consulta_segundos": 30,
+  "preservar_processo": true,
+  "inicio_historico": "2019-01-01",
+  "fuso": "America/Sao_Paulo"
+}
