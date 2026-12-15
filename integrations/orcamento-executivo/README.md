@@ -1,4 +1,4 @@
-# Orçamento Executivo
+# Bi Econômico - Financeiro
 
 Dashboard administrativo em `controladoria/orcamento/`, usando valores realizados de `orcamento_html.acompanhamento_atual`. O vínculo de áreas foi informado pelo usuário em 09/12/2026 e está em `orcamento_executivo_empresas.json`. Áreas inativas 48 e 49 ficam excluídas.
 
@@ -81,3 +81,18 @@ Apresentação da DRE Gerencial: meses e contas sem valor ou somente com zeros n
 `GET /api/controladoria/orcamento-executivo/rendimento?agrupamento=anual&anos=2025,2026` retorna um período por ano, mantendo as contas, hierarquia e empresas da visão mensal. O padrão continua `agrupamento=mensal`. O anual não aceita `meses` ou `dia`: soma os meses disponíveis de cada ano selecionado, até o mês atual quando se trata do ano corrente. A resposta inclui quantidade de meses, meses esperados e faltantes e referência dos dados.
 
 Valores são somados por ano/área/conta, sem somar filhos novamente aos subtotais. Percentuais são recalculados sobre a receita líquida anual, preservando a regra de sinais do demonstrativo. Ausência de valor continua nula. Permissões de administradores/diretores preservadas. Validação de 14/12/2026: 4 testes de cálculo/validação/autorização, reconciliação de 2.320 células com a soma dos períodos mensais de 2025 e 2026, navegador desktop/mobile.
+
+
+## Projetos (15/12/2026)
+
+O módulo reúne Visão Executiva, DRE Gerencial e Projetos na mesma API, sem alterar o prefixo existente. O catálogo identifica `orcamento_html` como **Bi Econômico - Financeiro**. A autorização administrativa/diretoria continua obrigatória.
+
+- `GET /api/controladoria/orcamento-executivo/projetos`: resumo por empresa/unidade/projeto, prazo, situação do ERP, orçamento, realizado e diferença (previsto menos real).
+- `GET /api/controladoria/orcamento-executivo/projetos/detalhe?empresa=1&unidade=10&projeto=23`: identificação completa, campos financeiros e tabelas de itens/movimentos/OCs presentes na fonte.
+- Fonte: Controle de Projetos, `wrc750d01` / saída `wrc750r01`, menu 30068, módulo Suprimentos (Novo) 27932; primeira integração na empresa 1, todas as unidades.
+- Recorte solicitado: criação e movimento de 01/01/2019 até a referência da coleta.
+- Importação atômica, com conferência do total de projetos e rejeição de chaves repetidas ou valores incompatíveis. Arquivos originais preservados; nenhuma linha de exemplo é publicada como dado real.
+- Sem carga confirmada, a API informa `em_processamento: true`; a tela acompanha a coleta automaticamente, sem apresentar zeros ou projetos fictícios.
+- Situação do projeto é a original. Status de prazo considera encerramento/cancelamento e a previsão de encerramento pela data de São Paulo.
+- Módulos autoritativos: `Banco/postgresql_granja/modulos_persistentes/orcamento_executivo.py` e `projetos_financeiro.py`, ambos protegidos no Docker. O Dockerfile inclui o novo módulo, e o compose possui seu volume persistente.
+- Coleta/importação e checkpoints: `Automacao/Projetos_20261215`. Confirma a janela `wpd007m1` antes de aguardar o arquivo, preservando processos já solicitados. A atualização diária entra na agenda existente em 16/12/2026, conta 1; conta 4 permanece no monitoramento.

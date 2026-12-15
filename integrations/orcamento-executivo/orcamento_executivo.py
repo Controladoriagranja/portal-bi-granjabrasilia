@@ -142,7 +142,7 @@ def build_rendimento_anual(rows,mapping,plan,years,today):
 
 
 def criar_router_orcamento_executivo(banco):
-    router = APIRouter(prefix='/api/controladoria/orcamento-executivo', dependencies=[Depends(authorize)], tags=['Orçamento executivo'])
+    router = APIRouter(prefix='/api/controladoria/orcamento-executivo', dependencies=[Depends(authorize)], tags=['Bi Econômico - Financeiro'])
     @router.get('/painel')
     def painel(empresa: str='grupo', referencia: date|None=None, meses: str|None=None, dia: date|None=None):
         today = datetime.now(ZoneInfo('America/Sao_Paulo')).date()
@@ -236,4 +236,6 @@ def criar_router_orcamento_executivo(banco):
                 'atualizado_em':serial(max((r['carregado_em'] for r in rows),default=None)),
                 'dados_ate':first['dados_ate'],'contas':first['contas'],'quantidade_areas':len({r['area'] for r in rows}),
                 'periodos':periods,'ordem_contas':[r['conta'] for r in dre_plan_order(plan)],'dia_consulta':serial(dia)}
+    from projetos_financeiro import criar_router_projetos
+    router.include_router(criar_router_projetos(banco))
     return router
