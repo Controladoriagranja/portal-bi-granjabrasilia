@@ -102,3 +102,5 @@ Base provisória aprovada pelo usuário: processo **4076913**, conta Power BI 1,
 - A API retorna `empresa_nome` e `unidade_nome` extraídos da identificação original do projeto, junto aos respectivos códigos.
 - A lista possui totais fixos de previsto, real e diferença para todos os projetos dos filtros selecionados. Empresa, unidade, situação, status e datas de criação usam pesquisa e seleção múltipla.
 - O detalhe abre na própria página; mantém os movimentos e as OCs e apresenta o resumo financeiro original em faixa horizontal no final.
+- Dois gráficos acima da lista somam o valor real do cabeçalho por situação do projeto e por status, usando os mesmos filtros e centavos dos totais. Valores completos aparecem ao passar o mouse.
+- O status inicia com Atrasado e No prazo; Encerrado permanece como opção desmarcada. Limpar filtros restaura essa seleção inicial.
