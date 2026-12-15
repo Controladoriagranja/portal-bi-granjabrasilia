@@ -60,3 +60,6 @@
 .projects-chart-caption{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:700px){.projects-charts{grid-template-columns:1fr;gap:8px}.projects-chart{height:150px}.projects-charts figure{padding:8px}}
 @media(max-width:700px){.projects-panel:has(>.projects-charts:not([hidden])){min-height:900px}}
+.projects-heading{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.projects-heading>div{grid-column:1}.projects-totals{grid-column:2;justify-content:center}
+@media(max-width:700px){.projects-heading{display:flex;flex-wrap:wrap}.projects-totals{width:100%}}
