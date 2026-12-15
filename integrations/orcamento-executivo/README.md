@@ -99,3 +99,6 @@ O módulo reúne Visão Executiva, DRE Gerencial e Projetos na mesma API, sem al
 
 
 Base provisória aprovada pelo usuário: processo **4076913**, conta Power BI 1, **264 projetos**, carregado em 15/12/2026. O arquivo possui escopo integral (1900 até 15/12/2026), preservado explicitamente como provisório; o recorte de 2019 continua configurado para a coleta regular. O valor real da listagem é o `Vlr. Real` do cabeçalho do projeto, conforme o exemplo AN NR 12 enviado pelo usuário. O `Valor Real` do resumo financeiro é preservado em seção própria: a fonte contém valores diferentes entre essas duas apresentações, portanto a implementação não os intercambia. As coletas regulares de Projetos e as retomadas são fixadas na conta 1, com checkpoints por data e reaproveitamento do processo confirmado.
+- A API retorna `empresa_nome` e `unidade_nome` extraídos da identificação original do projeto, junto aos respectivos códigos.
+- A lista possui totais fixos de previsto, real e diferença para todos os projetos dos filtros selecionados. Empresa, unidade, situação, status e datas de criação usam pesquisa e seleção múltipla.
+- O detalhe abre na própria página; mantém os movimentos e as OCs e apresenta o resumo financeiro original em faixa horizontal no final.
