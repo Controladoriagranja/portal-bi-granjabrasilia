@@ -11,8 +11,9 @@ window.ProjetosFinanceiro=(()=>{
   const dialog=document.createElement('dialog');dialog.id='projectDetail';dialog.className='project-detail';dialog.innerHTML='<header><div><h2 id="projectTitle">Projeto</h2><p id="projectSubtitle"></p></div><button id="projectClose" type="button">Fechar</button></header><div id="projectBody" class="project-detail-body"></div>';document.body.append(dialog);
   $('projectClose').onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
   for(const id of ['projectsCompany','projectsUnit','projectsSituation','projectsStatus'])$(id).onchange=render;
-  $('projectsSearch').oninput=render;$('projectsRefresh').onclick=load;
-  $('projectsClear').onclick=()=>{for(const id of ['projectsCompany','projectsUnit','projectsSituation','projectsStatus','projectsSearch'])$(id).value='';render();};
+  const filters=$('projectsContent').querySelector('.projects-filters');filters.id='projectsFilters';document.querySelector('.executive-filters').insertBefore(filters,document.querySelector('.filter-actions'));
+  $('projectsRefresh').remove();$('projectsClear').remove();
+  $('projectsSearch').oninput=render;
   $('projectsTable').onclick=e=>{const button=e.target.closest('[data-project-row]');if(button)detail(rows[Number(button.dataset.projectRow)]);};
   setInterval(()=>{if(active&&!document.hidden)load();},60000);
  }
@@ -25,20 +26,26 @@ window.ProjetosFinanceiro=(()=>{
   const headers=['Empresa','Unidade','Projeto','Descrição do projeto','Criação','Previsão de encerramento','Situação do projeto','Valor previsto','Valor real','Diferença','Status'];
   $('projectsTable').innerHTML=visible.length?'<table class="projects-table"><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+visible.map(r=>'<tr><td>'+esc(r.empresa)+'</td><td>'+esc(r.unidade)+'</td><td><button type="button" class="project-link" data-project-row="'+r.index+'" aria-label="Detalhar projeto '+esc(r.projeto)+'">'+esc(r.projeto)+'</button></td><td><button type="button" class="project-link" data-project-row="'+r.index+'">'+esc(r.descricao)+'</button></td><td>'+day(r.criacao)+'</td><td>'+day(r.previsao_encerramento)+'</td><td>'+esc(r.situacao)+'</td><td>'+money(r.valor_previsto)+'</td><td>'+money(r.valor_real)+'</td><td class="'+(r.diferenca<0?'project-over-budget':'')+'">'+money(r.diferenca)+'</td><td><span class="project-status '+(r.status==='Atrasado'?'project-late':'')+'">'+esc(r.status)+'</span></td></tr>').join('')+'</tbody></table>':'<p class="projects-empty">Nenhum projeto encontrado para os filtros selecionados.</p>';
  }
+ function clear(){for(const id of ['projectsCompany','projectsUnit','projectsSituation','projectsStatus','projectsSearch'])$(id).value='';render();}
+ function summary(data,row){
+  const metadata=(data.secoes||[]).find(s=>s.titulo==='Informações do projeto');
+  const lines=metadata?.linhas||[['Projeto',row.projeto,row.descricao],['Empresa',row.empresa,''],['Unidade',row.unidade,''],['Situação',row.situacao,''],['Valor previsto',money(row.valor_previsto),''],['Valor real',money(row.valor_real),'']];
+  const groups=metadata?[lines.slice(0,9),lines.slice(9,17),lines.slice(17)]:[lines];
+  return '<div class="project-report-summary">'+groups.map(group=>'<dl>'+group.map(([label,value,description])=>'<div><dt>'+esc(label)+'</dt><dd><span>'+esc(value||'—')+'</span>'+(description&&description!=='-'?'<span>'+esc(description)+'</span>':'')+'</dd></div>').join('')+'</dl>').join('')+'</div><p class="project-report-result"><span>Status: <strong class="'+(row.status==='Atrasado'?'project-late':'')+'">'+esc(row.status)+'</strong></span><span>Diferença: <strong class="'+(row.diferenca<0?'project-over-budget':'')+'">'+money(row.diferenca)+'</strong></span></p>';
+ }
  async function detail(row){
   const key=[row.empresa,row.unidade,row.projeto].join('/');$('projectTitle').textContent=row.projeto+' · '+row.descricao;$('projectSubtitle').textContent='Empresa '+row.empresa+' · Unidade '+row.unidade;$('projectBody').textContent='Consultando o projeto...';$('projectDetail').showModal();$('projectDetail').dataset.key=key;
   try{
    const data=await SuprimentosApi.get('projetos/detalhe',{empresa:row.empresa,unidade:row.unidade,projeto:row.projeto});if($('projectDetail').dataset.key!==key)return;
-   const fields=[['Criação',day(row.criacao)],['Previsão de encerramento',day(row.previsao_encerramento)],['Situação do projeto',row.situacao],['Status',row.status],['Valor previsto',money(row.valor_previsto)],['Valor real',money(row.valor_real)],['Diferença',money(row.diferenca)]];
-   $('projectBody').innerHTML='<dl class="project-facts">'+fields.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl><p class="project-source-note">Valor real e diferença seguem o cabeçalho do projeto no Agrosys. O resumo financeiro mantém os valores originais do relatório.</p>'+(data.secoes||[]).map(section=>'<section class="project-section"><h3>'+esc(section.titulo.startsWith('Nr. AP')?'Movimentos do projeto':section.titulo.startsWith('OC ·')?'Ordens de compra':section.titulo)+'</h3><div class="projects-scroll"><table class="projects-table"><thead><tr>'+section.colunas.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+section.linhas.map(line=>'<tr>'+line.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></section>').join('')+(!data.secoes?.length?'<p>O relatório não informa movimentos ou itens para este projeto.</p>':'');
+   $('projectBody').innerHTML=summary(data,row)+(data.secoes||[]).filter(section=>section.titulo!=='Informações do projeto').map(section=>'<section class="project-section"><h3>'+esc(section.titulo.startsWith('Nr. AP')?'Movimentos do projeto':section.titulo.startsWith('OC ·')?'Ordens de compra':section.titulo)+'</h3><div class="projects-scroll"><table class="projects-table"><thead><tr>'+section.colunas.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+section.linhas.map(line=>'<tr>'+line.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></section>').join('')+'<p class="project-source-note">Valor real e diferença seguem o cabeçalho do projeto no Agrosys. O resumo financeiro mantém os valores originais do relatório.</p>'+(!data.secoes?.length?'<p>O relatório não informa movimentos ou itens para este projeto.</p>':'');
   }catch(e){$('projectBody').textContent=e.message;}
  }
  async function load(){
-  mount();active=true;const id=++generation;controller?.abort();controller=new AbortController();$('projectsContent').hidden=false;$('projectsState').textContent='Consultando os projetos...';
+  mount();active=true;$('projectsFilters').hidden=false;document.querySelector('.executive-filters').classList.add('projects-active');const id=++generation;controller?.abort();controller=new AbortController();$('projectsContent').hidden=false;$('projectsState').textContent='Consultando os projetos...';
   $('error').hidden=true;$('notice').hidden=true;$('context').textContent='';$('loading').hidden=true;
   try{const data=await SuprimentosApi.get('projetos',{},controller.signal);if(id!==generation||!active)return;if(data.em_processamento){pending=true;rows=[];$('projectsState').textContent=data.mensagem;$('projectsTable').innerHTML='<p class="projects-empty">Os dados aparecerão automaticamente quando a coleta terminar.</p>';$('updated').textContent='—';return;}pending=false;rows=data.projetos;period=data.periodo||{};for(const [key,field]of [['projectsCompany','empresa'],['projectsUnit','unidade'],['projectsSituation','situacao'],['projectsStatus','status']])options(key,field);render();$('updated').textContent=data.atualizado_em?new Date(data.atualizado_em).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'—';}
   catch(e){if(e.name!=='AbortError'&&id===generation){rows=[];$('projectsTable').replaceChildren();$('projectsState').textContent=e.message;}}
  }
- function hide(){active=false;generation++;controller?.abort();if($('projectDetail')?.open)$('projectDetail').close();}
- return{load,hide};
+ function hide(){active=false;generation++;controller?.abort();if($('projectsFilters'))$('projectsFilters').hidden=true;document.querySelector('.executive-filters').classList.remove('projects-active');if($('projectDetail')?.open)$('projectDetail').close();}
+ return{load,hide,clear};
 })();
