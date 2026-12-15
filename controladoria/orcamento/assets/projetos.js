@@ -8,7 +8,8 @@ window.ProjetosFinanceiro=(()=>{
  function lead(row){if(/CANCEL/i.test(row.situacao))return 'Não se aplica';const forecast=iso(row.previsao_encerramento),closed=iso(row.encerramento);if(!forecast)return 'Sem previsão';if(row.status==='Encerrado'&&!closed)return 'Encerramento não informado';const days=Math.round((Date.parse(closed||today())-Date.parse(forecast))/86400000);return closed?(days>0?days+' dias de atraso':days<0?Math.abs(days)+' dias antecipado':'Encerrado no prazo'):(days>0?days+' dias de atraso':days<0?Math.abs(days)+' dias restantes':'Vence hoje');}
  let controller,generation=0,rows=[],active=false,mounted=false,period={},pending=false,selectedKey='',detailGeneration=0;
  const $=id=>document.getElementById(id);
- const chartInstances=new Map();let chartRows=[];
+ const chartInstances=new Map(),tableSorts=new Map();let chartRows=[];
+ const collator=new Intl.Collator('pt-BR',{numeric:true,sensitivity:'base'});
  const fields=new Map(),filterDefs=[['projectsCompany','Empresa','empresa'],['projectsUnit','Unidade','unidade'],['projectsSituation','Situação do projeto','situacao'],['projectsStatus','Status','status'],['projectsYear','Ano de criação',0],['projectsMonth','Mês de criação',1],['projectsDay','Dia de criação',2]];
  const entity=(row,key)=>String(row[key])+(row[key+'_nome']?' · '+row[key+'_nome']:'');
  function mount(){
@@ -77,12 +78,37 @@ window.ProjetosFinanceiro=(()=>{
   for(const [key,field]of [['situation','situacao'],['status','status']]){
    const sums=new Map();for(const row of visible){const label=row[field]||'Não informado';sums.set(label,(sums.get(label)||0)+Math.round(Number((key==='situation'&&label.toUpperCase()==='BLOQUEADO'?row.valor_previsto:row.valor_real)||0)*100));}
    const groups=[...sums].sort(([a],[b])=>a.localeCompare(b,'pt-BR')),element=$('projectsChart-'+key);
-   let chart=chartInstances.get(key);if(!chart){chart=echarts.init(element);chartInstances.set(key,chart);}chart.resize();
+   let chart=chartInstances.get(key);if(!chart){chart=echarts.init(element);chartInstances.set(key,chart);chart.on('click',event=>{const label=event.componentType==='yAxis'?event.value:event.componentType==='series'?event.name:null;if(label==null||!active||selectedKey)return;fields.get(key==='situation'?'projectsSituation':'projectsStatus').selected=new Set([String(label)]);closeFilters();updateOptions();render();$('projectsTable').scrollTop=0;$('projectsTable').scrollIntoView({block:'nearest',behavior:'smooth'});});}chart.resize();
    element.parentElement.querySelector('figcaption').textContent=groups.length?groups.map(([label,cents])=>label+' ('+(key==='situation'&&label.toUpperCase()==='BLOQUEADO'?'previsto':'real')+'): '+money(cents/100)).join(' · '):'Nenhum projeto nos filtros selecionados.';
-   chart.setOption({animation:false,textStyle:{color},aria:{enabled:true},grid:{left:95,right:95,top:8,bottom:25,containLabel:false},tooltip:{trigger:'item',confine:true,formatter:p=>esc(p.name)+'<br>'+(key==='situation'&&p.name.toUpperCase()==='BLOQUEADO'?'Valor previsto':'Valor real')+': <strong>'+money(p.value)+'</strong>'},xAxis:{type:'value',splitNumber:element.clientWidth<500?2:5,axisLabel:{hideOverlap:true,fontSize:10,color,formatter:v=>compactMoney(v)},splitLine:{lineStyle:{color:border}},axisLine:{show:false},axisTick:{show:false}},yAxis:{type:'category',inverse:true,data:groups.map(([label])=>label),axisLabel:{fontSize:11,color},axisLine:{show:false},axisTick:{show:false}},series:[{type:'bar',barMaxWidth:24,data:groups.map(([label,cents])=>({value:cents/100,itemStyle:{color:colors[label]||'#7a1726',borderRadius:[0,4,4,0]}})),label:{show:true,position:'right',fontSize:11,color,formatter:p=>compactMoney(p.value)}}],graphic:groups.length?[]:[{type:'text',left:'center',top:'middle',style:{text:'Nenhum projeto nos filtros selecionados.',fill:color,fontSize:11}}]},true);
+   chart.setOption({animation:false,textStyle:{color},aria:{enabled:true},grid:{left:95,right:95,top:8,bottom:25,containLabel:false},tooltip:{trigger:'item',confine:true,formatter:p=>esc(p.name)+'<br>'+(key==='situation'&&p.name.toUpperCase()==='BLOQUEADO'?'Valor previsto':'Valor real')+': <strong>'+money(p.value)+'</strong>'},xAxis:{type:'value',splitNumber:element.clientWidth<500?2:5,axisLabel:{hideOverlap:true,fontSize:10,color,formatter:v=>compactMoney(v)},splitLine:{lineStyle:{color:border}},axisLine:{show:false},axisTick:{show:false}},yAxis:{type:'category',triggerEvent:true,inverse:true,data:groups.map(([label])=>label),axisLabel:{fontSize:11,color},axisLine:{show:false},axisTick:{show:false}},series:[{type:'bar',cursor:'pointer',barMaxWidth:24,data:groups.map(([label,cents])=>({value:cents/100,itemStyle:{color:colors[label]||'#7a1726',borderRadius:[0,4,4,0]}})),label:{show:true,position:'right',fontSize:11,color,formatter:p=>compactMoney(p.value)}}],graphic:groups.length?[]:[{type:'text',left:'center',top:'middle',style:{text:'Nenhum projeto nos filtros selecionados.',fill:color,fontSize:11}}]},true);
   }
  }
  function compactMoney(value){const a=Math.abs(value),scale=a>=1e9?1e9:a>=1e6?1e6:a>=1e3?1e3:1;return 'R$ '+(value/scale).toLocaleString('pt-BR',{maximumFractionDigits:scale===1?2:1})+(scale===1e9?' bi':scale===1e6?' mi':scale===1e3?' mil':'');}
+ function sortableValue(cell){
+  const text=cell?.textContent.trim()||'';if(!text||text==='—'||text==='-')return null;
+  const date=text.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?$/);
+  if(date)return Date.UTC(+date[3],+date[2]-1,+date[1],+(date[4]||0),+(date[5]||0),+(date[6]||0));
+  const days=text.match(/^(\d+) dias? (?:de atraso|restantes?|antecipado)$/);
+  if(days)return +days[1]*(/restante|antecipado/.test(text)?-1:1);
+  if(text==='Vence hoje'||text==='Encerrado no prazo')return 0;
+  if(['Sem previsão','Não se aplica','Encerramento não informado'].includes(text))return null;
+  const numeric=text.replace(/R\$|%|\s/g,'');
+  if(/^[+-]?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?$/.test(numeric))return Number(numeric.replace(/\./g,'').replace(',','.'));
+  return text;
+ }
+ function makeSortable(table,key){
+  if(!table)return;
+  const headers=[...table.tHead.rows[0].cells];
+  headers.forEach((header,column)=>{const text=header.textContent;header.setAttribute('aria-sort','none');header.innerHTML='<button class="project-sort" type="button" data-sort-column="'+column+'" title="Ordenar '+esc(text)+'"><span>'+esc(text)+'</span><span class="project-sort-arrow" aria-hidden="true">↕</span></button>';});
+  function apply(){
+   const state=tableSorts.get(key);if(!state||state.column>=headers.length)return;
+   const body=table.tBodies[0],ordered=[...body.rows].map((row,index)=>({row,index,value:sortableValue(row.cells[state.column])}));
+   ordered.sort((a,b)=>{if(a.value==null||b.value==null)return a.value===b.value?a.index-b.index:a.value==null?1:-1;const comparison=typeof a.value==='number'&&typeof b.value==='number'?a.value-b.value:collator.compare(String(a.value),String(b.value));return comparison*state.direction||a.index-b.index;});
+   body.append(...ordered.map(item=>item.row));
+   headers.forEach((header,index)=>{const selected=index===state.column;header.setAttribute('aria-sort',selected?(state.direction===1?'ascending':'descending'):'none');header.querySelector('.project-sort-arrow').textContent=selected?(state.direction===1?'▲':'▼'):'↕';});
+  }
+  table.tHead.onclick=event=>{const button=event.target.closest('[data-sort-column]');if(!button)return;const column=Number(button.dataset.sortColumn),previous=tableSorts.get(key);tableSorts.set(key,{column,direction:previous?.column===column?-previous.direction:-1});apply();};apply();
+ }
  function render(){
   if(pending)return;
   const search=$('projectsSearch').value.trim().toLocaleLowerCase('pt-BR');
@@ -93,6 +119,7 @@ window.ProjetosFinanceiro=(()=>{
   $('projectsState').textContent='';$('projectsState').hidden=true;
   const headers=['Empresa','Unidade','Projeto','Descrição do projeto','Criação','Previsão de encerramento','Data de encerramento','Situação do projeto','Prazo (dias)','Valor previsto','Valor real','Diferença','Status'];
   $('projectsTable').innerHTML=visible.length?'<table class="projects-table"><thead><tr>'+headers.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+visible.map(r=>'<tr><td>'+esc(entity(r,'empresa'))+'</td><td>'+esc(entity(r,'unidade'))+'</td><td><button type="button" class="project-link" data-project-row="'+r.index+'" aria-label="Detalhar projeto '+esc(r.projeto)+'">'+esc(r.projeto)+'</button></td><td><button type="button" class="project-link" data-project-row="'+r.index+'">'+esc(r.descricao)+'</button></td><td>'+day(r.criacao)+'</td><td>'+day(r.previsao_encerramento)+'</td><td>'+day(r.encerramento)+'</td><td>'+esc(r.situacao)+'</td><td class="'+(lead(r).includes('atraso')?'project-late':'')+'">'+esc(lead(r))+'</td><td>'+money(r.valor_previsto)+'</td><td>'+money(r.valor_real)+'</td><td class="'+(r.diferenca<0?'project-over-budget':'')+'">'+money(r.diferenca)+'</td><td><span class="project-status '+(r.status==='Atrasado'?'project-late':'')+'">'+esc(r.status)+'</span></td></tr>').join('')+'</tbody></table>':'<p class="projects-empty">Nenhum projeto encontrado para os filtros selecionados.</p>';
+  makeSortable($('projectsTable').querySelector('table'),'projects');
  }
  function clear(){for(const [id,f]of fields){f.selected=id==='projectsStatus'?new Set(['Atrasado','No prazo']):null;f.host.querySelector('.dre-search input').value='';}closeFilters();$('projectsSearch').value='';updateOptions();showList();history.replaceState(null,'',location.pathname+location.search);render();}
  function summary(data,row){
@@ -110,6 +137,7 @@ window.ProjetosFinanceiro=(()=>{
   try{
    const data=await SuprimentosApi.get('projetos/detalhe',{empresa:row.empresa,unidade:row.unidade,projeto:row.projeto});if(request!==detailGeneration||!active||selectedKey!==key)return;
    $('projectBody').innerHTML=summary(data,row)+(data.secoes||[]).filter(section=>section.titulo!=='Informações do projeto'&&section.titulo!=='Resumo financeiro').map(section=>'<section class="project-section"><h3>'+esc(section.titulo.startsWith('Nr. AP')?'Movimentos do projeto':section.titulo.startsWith('OC ·')?'Ordens de compra':section.titulo)+'</h3><div class="projects-scroll"><table class="projects-table"><thead><tr>'+section.colunas.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+section.linhas.map(line=>'<tr>'+line.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></section>').join('')+financialSummary(data)+'<p class="project-source-note">Valor real e diferença seguem o cabeçalho do projeto no Agrosys. O resumo financeiro mantém os valores originais do relatório.</p>'+(!data.secoes?.length?'<p>O relatório não informa movimentos ou itens para este projeto.</p>':'');
+   $('projectBody').querySelectorAll('.project-section table').forEach((table,index)=>makeSortable(table,'detail:'+index+':'+[...table.tHead.rows[0].cells].map(cell=>cell.textContent).join('|')));
   }catch(e){if(request===detailGeneration&&active)$('projectBody').textContent=e.message;}
  }
  async function load(){

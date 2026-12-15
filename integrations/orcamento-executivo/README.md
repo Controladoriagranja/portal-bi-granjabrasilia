@@ -105,3 +105,5 @@ Base provisória aprovada pelo usuário: processo **4076913**, conta Power BI 1,
 - Dois gráficos acima da lista somam o valor real do cabeçalho por situação do projeto e por status, usando os mesmos filtros e centavos dos totais. Valores completos aparecem ao passar o mouse.
 - O status inicia com Atrasado e No prazo; Encerrado permanece como opção desmarcada. Limpar filtros restaura essa seleção inicial.
 - No gráfico por situação, BLOQUEADO soma o valor previsto; as demais situações somam o valor real. O título, a nota e o tooltip indicam a base de valor. O gráfico por status e os totais de realizado mantêm o valor real original.
+- A lista de projetos e as tabelas de movimentos/OCs permitem ordenar pelos cabeçalhos, alternando maior/menor. A comparação considera números brasileiros, valores monetários, datas e prazo em dias; campos vazios permanecem ao final.
+- Clicar numa barra de situação ou status seleciona a categoria no filtro correspondente, preserva os outros filtros e atualiza lista, totais e gráficos. Limpar filtros restaura a seleção inicial de status.

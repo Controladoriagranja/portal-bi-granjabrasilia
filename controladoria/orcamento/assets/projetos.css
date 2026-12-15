@@ -65,3 +65,8 @@
 @media(max-width:700px){.projects-heading{display:flex;flex-wrap:wrap}.projects-totals{width:100%}}
 
 .projects-chart-basis{font-size:10px;color:var(--muted,#776d68);margin:0 0 3px}
+.project-sort{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-height:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;font-weight:inherit;cursor:pointer}
+.project-sort:hover{color:var(--primary,#7a1726);background:transparent}
+.project-sort:focus-visible{outline:2px solid var(--primary,#7a1726);outline-offset:3px}
+.project-sort-arrow{font-size:9px;color:var(--muted,#776d68);flex-shrink:0}
+.projects-table th[aria-sort=ascending] .project-sort-arrow,.projects-table th[aria-sort=descending] .project-sort-arrow{color:var(--primary,#7a1726)}
