@@ -905,6 +905,29 @@
   .tab:hover { color: var(--text); }
   .tab.active { color: var(--accent2); border-bottom-color: var(--accent2); }
 
+  /* Keep report sectors on one line; scroll only this bar on narrow screens. */
+  #reportTabs {
+    flex-wrap: nowrap;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    padding-bottom: 2px;
+  }
+  #reportTabs > .tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+  @media (max-width: 767px) {
+    #reportTabs { gap: 2px; margin-bottom: 16px; }
+    #reportTabs > .tab { padding: 10px 12px; }
+  }
+
   /* FORM PANEL */
   .form-panel {
     background: var(--surface);
