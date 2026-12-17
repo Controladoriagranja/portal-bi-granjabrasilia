@@ -30,14 +30,13 @@ opt.color=['#168cff','#ac263d','#bc7934','#967a30','#75609e','#327f79','#a6547a'
 // Keep the original amounts for labels/tooltip. A minimum visual height is
 // allocated to small non-zero segments, preserving each stack's total when possible.
 const positives=data.mensal.map(x=>groups.reduce((sum,g)=>sum+Math.max(0,segment(x,g)||0),0));
-const negatives=data.mensal.map(x=>groups.reduce((sum,g)=>sum+Math.min(0,segment(x,g)||0),0));
 const revenues=data.mensal.map(x=>x.valores['200']);
-const top=Math.max(1,...positives,...revenues.map(v=>v||0)),bottom=Math.min(0,...negatives,...revenues.map(v=>v||0));
+const receiptTotals=data.mensal.map((x,i)=>Math.max(0,revenues[i]||0)+groups.reduce((sum,g)=>sum+Math.max(0,-segment(x,g)||0),0));
+const top=Math.max(1,...positives,...receiptTotals),bottom=Math.min(0,...revenues.map(v=>v||0));
 const span=top-bottom,plotHeight=fittedHeight-opt.grid.top-opt.grid.bottom;
 const extent={min:bottom<0?bottom-span*.08:0,max:top+span*.08};
-const maxPositiveCount=Math.max(1,...data.mensal.map(x=>groups.filter(g=>segment(x,g)>0).length));
-const maxNegativeCount=Math.max(0,...data.mensal.map(x=>groups.filter(g=>segment(x,g)<0).length));
-const labelHeight=Math.min(minLabelHeight,Math.max(10,Math.floor((plotHeight-8)/(maxPositiveCount+maxNegativeCount+1))));
+const maxCount=Math.max(1,...data.mensal.flatMap(x=>[groups.filter(g=>segment(x,g)>0).length,1+groups.filter(g=>segment(x,g)<0).length]));
+const labelHeight=Math.min(minLabelHeight,Math.max(10,Math.floor((plotHeight-8)/(maxCount+1))));
 let minimum=(extent.max-extent.min)*labelHeight/Math.max(plotHeight,1);
 let adjusted=false;
 function fitSide(values,sign){
@@ -55,28 +54,35 @@ function fitSide(values,sign){
  }
  return result;
 }
-const buildFitted=()=>data.mensal.map(x=>{
+const buildFitted=()=>data.mensal.map((x,i)=>{
  const actual=groups.map(g=>segment(x,g));
- const pos=fitSide(actual,1),neg=fitSide(actual,-1);
- return actual.map((v,i)=>{
-  const visual=v==null?null:pos[i]+neg[i];
-  if(v!=null&&Math.abs(visual-v)>.01)adjusted=true;
-  return {value:visual,realValue:v};
- });
+ const costs=fitSide(actual,1);
+ const incomeActual=[revenues[i],...actual.map(v=>v==null?null:-v)];
+ const income=fitSide(incomeActual,1),negativeIncome=fitSide([revenues[i]],-1);
+ const point=(visual,real)=>{if(real!=null&&Math.abs(visual-real)>.01)adjusted=true;return {value:real==null?null:visual,realValue:real};};
+ return {revenue:point(income[0]+negativeIncome[0],revenues[i]),credits:actual.map((v,j)=>point(income[j+1],v<0?-v:null)),costs:actual.map((v,j)=>point(costs[j],v>0?-v:null))};
 });
-const fitRevenue=v=>{if(v==null||v===0)return v;const visual=Math.sign(v)*Math.max(Math.abs(v),minimum);if(visual!==v)adjusted=true;return visual;};
-let fitted,revenuePoints,visualHigh,visualLow;for(let k=0;k<16;k++){fitted=buildFitted();revenuePoints=revenues.map(v=>({value:fitRevenue(v),realValue:v}));
-visualHigh=Math.max(top,...fitted.map(row=>row.reduce((sum,p)=>sum+Math.max(0,p.value||0),0)),...revenuePoints.map(p=>p.value||0));
-visualLow=Math.min(bottom,...fitted.map(row=>row.reduce((sum,p)=>sum+Math.min(0,p.value||0),0)),...revenuePoints.map(p=>p.value||0));
-const next=(Math.max(extent.max,visualHigh)-Math.min(extent.min,visualLow))*labelHeight/Math.max(plotHeight,1);if(next<=minimum*1.001)break;minimum=next;} Object.assign(opt.yAxis,{min:Math.min(extent.min,visualLow),max:Math.max(extent.max,visualHigh)});
+let fitted,visualHigh,visualLow;
+for(let k=0;k<16;k++){
+ fitted=buildFitted();
+ visualHigh=Math.max(top,...fitted.flatMap(row=>[Math.max(0,row.revenue.value||0)+row.credits.reduce((sum,p)=>sum+(p.value||0),0),row.costs.reduce((sum,p)=>sum+(p.value||0),0)]));
+ visualLow=Math.min(bottom,...fitted.map(row=>row.revenue.value||0));
+ const next=(Math.max(extent.max,visualHigh)-Math.min(extent.min,visualLow))*labelHeight/Math.max(plotHeight,1);if(next<=minimum*1.001)break;minimum=next;
+}
+Object.assign(opt.yAxis,{min:Math.min(extent.min,visualLow),max:Math.max(extent.max,visualHigh)});
 const categoryWidth=(width-opt.grid.left-opt.grid.right)/Math.max(n,1),barWidth=Math.max(31,Math.min(54,Math.floor(categoryWidth*.37)));
 const insideLabel=sign=>({show:true,position:'inside',color:'#fff',fontSize:Math.min(labelHeight-2,barWidth<32?6.5:barWidth<38?7.5:9),fontWeight:600,formatter:p=>p.data.realValue==null||p.data.realValue===0?'':compact(sign*p.data.realValue)});
-opt.series=[{name:revenueName,type:'bar',barWidth,barGap:'0%',barCategoryGap:'26%',data:revenuePoints,label:insideLabel(1),labelLayout:{hideOverlap:false}},...groups.map((g,j)=>({name:g.name,type:'bar',stack:'custos',barWidth,barGap:'0%',barCategoryGap:'26%',data:fitted.map(row=>row[j]),label:insideLabel(-1),labelLayout:{hideOverlap:false}}))];
+const common={type:'bar',barWidth,barGap:'0%',barCategoryGap:'26%',label:insideLabel(1),labelLayout:{hideOverlap:false}};
+opt.series=[{...common,name:revenueName,stack:'receitas',data:fitted.map(row=>row.revenue),itemStyle:{color:opt.color[0]}},
+ ...groups.flatMap((g,j)=>[
+ {...common,name:g.name,stack:'receitas',data:fitted.map(row=>row.credits[j]),itemStyle:{color:opt.color[j+1]}},
+ {...common,name:g.name,stack:'custos',data:fitted.map(row=>row.costs[j]),itemStyle:{color:opt.color[j+1]}}
+ ])];
 const unit=el.closest('.revenue-panel').querySelector('.chart-unit');
 unit.textContent=adjusted?'Valores reais · Segmentos pequenos ampliados visualmente':'Valores realizados · R$';
 unit.title=adjusted?'A altura de segmentos pequenos é ajustada para acomodar seus rótulos. Os valores financeiros reais estão nos rótulos e no tooltip.':'';
-opt.tooltip.formatter=items=>{const i=items[0].dataIndex,x=data.mensal[i];return '<b>'+esc(fullMonth(x.mes))+'</b><br>Receita líquida: '+esc(money(x.valores['200']))+'<br>'+codes.map(c=>esc(accountLabel(c))+': '+esc(money(x.valores[c]))).join('<br>')+'<br><b>Total líquido: '+esc(money(-totals[i]))+'</b><br>Despesas acima de zero; receitas compensatórias abaixo.';};
-opt.series.forEach(series=>{series.cursor='pointer';series.itemStyle={opacity:1};series.data=series.data.map((p,i)=>({...p,itemStyle:{opacity:!selectedMonth||data.mensal[i].mes===selectedMonth?1:.35}}));});charts[0].setOption(opt,true);
+opt.tooltip.formatter=items=>{const i=items[0].dataIndex,x=data.mensal[i];return '<b>'+esc(fullMonth(x.mes))+'</b><br>Receita líquida: '+esc(money(x.valores['200']))+'<br>'+codes.map(c=>esc(accountLabel(c))+': '+esc(money(x.valores[c]))).join('<br>')+'<br><b>Total líquido: '+esc(money(-totals[i]))+'</b><br>Valores positivos na barra de receita; negativos na barra de custos.';};
+opt.series.forEach(series=>{series.cursor='pointer';series.itemStyle={...series.itemStyle,opacity:1};series.data=series.data.map((p,i)=>({...p,itemStyle:{opacity:!selectedMonth||data.mensal[i].mes===selectedMonth?1:.35}}));});charts[0].setOption(opt,true);
 $('revenueLabelDetails')?.remove();
 
 }
@@ -128,6 +134,6 @@ $('companyChecks').onchange=e=>{const k=e.target.dataset.incomeCompany;if(!k)ret
 $('views').onclick=e=>{const b=e.target.closest('[data-view]');if(!b||view===b.dataset.view)return;view=b.dataset.view;ProjetosFinanceiro.hide();controller?.abort();generation++;incomeController?.abort();incomeGeneration++;document.querySelectorAll('[data-view]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));$('content').hidden=true;$('incomeContent').hidden=true;$('cashFlowContent').hidden=true;$('debtContent').hidden=true;$('projectsContent').hidden=true;$('stockTurnoverContent').hidden=true;$('ncgContent').hidden=true;$('companyButtons').hidden=view!=='orcamento';$('companyFilter').hidden=true;if(!['fluxo','endividamento','projetos','giro','ncg'].includes(view))DreFilters.setView(view);$('dreFilters').hidden=['fluxo','endividamento','projetos','giro','ncg'].includes(view);$('executiveReference').hidden=true;$('refresh').hidden=['fluxo','endividamento','giro','ncg'].includes(view);$('dreClear').hidden=['fluxo','endividamento','giro','ncg'].includes(view);$('companyFilter').open=false;load();};
 document.addEventListener('click',e=>{if(!$('companyFilter').contains(e.target))$('companyFilter').open=false;});
 $('companies').onclick=e=>{const b=e.target.closest('[data-company]');if(!b)return;company=b.dataset.company;document.querySelectorAll('[data-company]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));load();};$('accounts').onclick=e=>{const b=e.target.closest('[data-account]');if(!b)return;account=b.dataset.account;drawAccount();drawRevenue();};$('reference').onchange=()=>load();$('refresh').onclick=()=>load(true);
-charts[0].on('click',p=>{if(p.componentType!=='series'||!data)return;const point=data.mensal[p.dataIndex];if(!point?.disponivel)return;selectedMonth=point.mes;account=p.seriesIndex===0?'200':'300';drawRevenue();drawAccount();});$('clearMonth').onclick=()=>{selectedMonth=null;drawRevenue();drawAccount();};
+charts[0].on('click',p=>{if(p.componentType!=='series'||!data)return;const point=data.mensal[p.dataIndex];if(!point?.disponivel)return;selectedMonth=point.mes;account=charts[0].getOption().series[p.seriesIndex]?.stack==='receitas'?'200':'300';drawRevenue();drawAccount();});$('clearMonth').onclick=()=>{selectedMonth=null;drawRevenue();drawAccount();};
 function menu(open){$('navigation').hidden=!open;$('menuOverlay').hidden=!open;document.body.classList.toggle('navigation-open',open);$('openMenu').setAttribute('aria-expanded',String(open));$(open?'closeMenu':'openMenu').focus();}$('openMenu').onclick=()=>menu(true);$('closeMenu').onclick=()=>menu(false);$('menuOverlay').onclick=()=>menu(false);$('menuHelp').onclick=e=>{e.preventDefault();menu(false);$('help').showModal();};$('openHelp').onclick=()=>$('help').showModal();$('openMonthly').onclick=()=>$('monthlyDialog').showModal();document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('navigation').hidden)menu(false);});new ResizeObserver(()=>{charts.forEach(c=>c.resize());if(data){drawRevenue();drawAccount();}}).observe($('content'));document.addEventListener('dashboard:theme-changed',()=>{if(data){drawRevenue();drawAccount();}});load();
 })();
