@@ -110,3 +110,32 @@
 .dre-annual-toggle[aria-pressed=true]{background:#7a1726;color:#fff;border-color:#7a1726}.dre-annual-toggle[hidden]{display:none!important}
 .dre-annual-disabled{opacity:.55}.dre-annual-disabled summary{cursor:default}
 @media(max-width:600px){.dre-field{min-width:0}.dre-annual-toggle{width:100%;align-self:end}}
+
+/* Visao Executiva: os dois graficos compartilham a altura disponivel da janela. */
+@media(min-width:1101px){
+ #content{flex:1;grid-template-rows:minmax(0, .48fr) minmax(0, .52fr)}
+ #content .chart-panel{padding:9px 12px;gap:4px}
+ #content .revenue-panel .chart-scroll{flex:1;min-height:0}
+ #content .accounts-panel .chart-scroll{flex:1;min-height:0}
+ #content .account-summary{padding:5px 10px}
+ #content .account-buttons{margin:0}
+ #content .account-buttons button{min-height:25px;padding:4px 7px}
+}
+@media(max-width:1100px) and (min-width:701px){
+ #content{grid-template-rows:325px 390px;flex:none}
+}
+@media(max-width:700px){
+ #content .revenue-panel{height:340px;flex:none}
+}
+
+@media(min-width:1101px) and (max-height:850px){
+ .shell:has(#content:not([hidden])) .page-header{min-height:40px;margin-bottom:5px}
+ .shell:has(#content:not([hidden])) .executive-filters{padding:5px 8px;gap:4px}
+ .shell:has(#content:not([hidden])) .executive-filters h2{margin-bottom:3px}
+ .shell:has(#content:not([hidden])) .executive-filters .dre-multi summary{height:30px}
+ .shell:has(#content:not([hidden])) .executive-filters .button-group button{min-height:28px;padding:5px 8px}
+ .shell:has(#content:not([hidden])) .view-switch button{min-height:25px;padding:5px 7px}
+ #content .account-summary strong{font-size:17px}
+ #content .account-summary span,#content .account-summary small{font-size:9px}
+ #content{grid-template-rows:minmax(0,.45fr) minmax(0,.55fr)}
+}

@@ -18,18 +18,16 @@ const codes=['300','400','7000','7500','7700','8000','8500','9000'], names={'300
 // Inverter a orientação contábil mantém despesas acima de zero e receitas compensatórias abaixo.
 const value=(x,c)=>x.valores[c]==null?null:-x.valores[c], totals=data.mensal.map(x=>codes.reduce((n,c)=>n+(value(x,c)||0),0));
 const el=$('revenueChart'),scroll=el.parentElement,n=data.mensal.length,availableWidth=scroll.clientWidth||el.clientWidth||1100,narrow=availableWidth/Math.max(n,1)<90;
-const fittedHeight=500,minLabelHeight=16;
-el.style.minWidth=Math.max(620,n*90+96)+'px';el.style.height=fittedHeight+'px';
-scroll.style.height=fittedHeight+'px';scroll.style.flex='none';scroll.style.overflowX='auto';
-el.closest('.revenue-panel').style.height='auto';
-$('content').style.gridTemplateRows='auto minmax(370px,auto)';$('content').style.flex='none';charts[0].resize();
+const fittedHeight=scroll.clientHeight||280,minLabelHeight=15;
+el.style.minWidth=Math.max(620,n*74+96)+'px';el.style.height='100%';
+scroll.style.overflowX='auto';charts[0].resize();
 const width=el.clientWidth||availableWidth;
 const short={'300':'Produção','400':'Operacionais','7000':'Depreciação','7500':'Financeiras','7700':'Outras receitas/despesas','8000':'Impostos','8500':'Participação','9000':'Investimentos'},mass=c=>data.mensal.reduce((n,x)=>n+Math.abs(value(x,c)||0),0),all=codes.reduce((n,c)=>n+mass(c),0),small=codes.filter(c=>c!=='300'&&c!=='400'&&mass(c)<all*(narrow?.06:.035));
 const grouped=small.length>=2,groups=codes.filter(c=>!grouped||!small.includes(c)).map(c=>({name:c+' · '+short[c],codes:[c]}));
 // Separar despesas e créditos pequenos evita compensar sinais dentro de um segmento.
 if(grouped){groups.push({name:'Outras contas · despesas',codes:small,sign:1},{name:'Outras contas · créditos',codes:small,sign:-1});}
 const segment=(x,g)=>{const values=g.codes.map(c=>value(x,c));return values.every(v=>v==null)?null:values.reduce((n,v)=>n+(g.sign?(g.sign>0?Math.max(0,v||0):Math.min(0,v||0)):(v||0)),0);};
-opt.color=['#168cff','#ac263d','#bc7934','#967a30','#75609e','#327f79','#a6547a','#63758b','#47664e','#888b91'];opt.legend={...opt.legend,type:'scroll',itemWidth:12,itemHeight:9,itemGap:12,textStyle:{color:t.text,fontSize:10},data:['Receita líquida',...groups.filter(g=>data.mensal.some(x=>segment(x,g))).map(g=>g.name)]};opt.grid.top=52;opt.grid.bottom=45;
+opt.color=['#168cff','#ac263d','#bc7934','#967a30','#75609e','#327f79','#a6547a','#63758b','#47664e','#888b91'];opt.legend={...opt.legend,type:'scroll',itemWidth:12,itemHeight:9,itemGap:12,textStyle:{color:t.text,fontSize:10},data:['Receita líquida',...groups.filter(g=>data.mensal.some(x=>segment(x,g))).map(g=>g.name)]};opt.grid.top=34;opt.grid.bottom=28;
 // Keep the original amounts for labels/tooltip. A minimum visual height is
 // allocated to small non-zero segments, preserving each stack's total when possible.
 const positives=data.mensal.map(x=>groups.reduce((sum,g)=>sum+Math.max(0,segment(x,g)||0),0));
@@ -69,8 +67,8 @@ const revenuePoints=revenues.map(v=>({value:fitRevenue(v),realValue:v}));
 const visualHigh=Math.max(top,...fitted.map(row=>row.reduce((sum,p)=>sum+Math.max(0,p.value||0),0)),...revenuePoints.map(p=>p.value||0));
 const visualLow=Math.min(bottom,...fitted.map(row=>row.reduce((sum,p)=>sum+Math.min(0,p.value||0),0)),...revenuePoints.map(p=>p.value||0));
 Object.assign(opt.yAxis,{min:Math.min(extent.min,visualLow),max:Math.max(extent.max,visualHigh)});
-const barWidth=Math.max(36,Math.min(58,(width-96)/Math.max(n,1)*.43));
-const insideLabel=sign=>({show:true,position:'inside',color:'#fff',fontSize:9,fontWeight:600,formatter:p=>p.data.realValue==null||p.data.realValue===0?'':compact(sign*p.data.realValue)});
+const barWidth=Math.max(30,Math.min(58,(width-96)/Math.max(n,1)*.46));
+const insideLabel=sign=>({show:true,position:'inside',color:'#fff',fontSize:barWidth<39?8:9,fontWeight:600,formatter:p=>p.data.realValue==null||p.data.realValue===0?'':compact(sign*p.data.realValue)});
 opt.series=[{name:'Receita líquida',type:'bar',barWidth,barGap:'12%',data:revenuePoints,label:insideLabel(1),labelLayout:{hideOverlap:false}},...groups.map((g,j)=>({name:g.name,type:'bar',stack:'custos',barWidth,data:fitted.map(row=>row[j]),label:insideLabel(-1),labelLayout:{hideOverlap:false}}))];
 const unit=el.closest('.revenue-panel').querySelector('.chart-unit');
 unit.textContent=adjusted?'Valores reais · Segmentos pequenos ampliados visualmente':'Valores realizados · R$';
