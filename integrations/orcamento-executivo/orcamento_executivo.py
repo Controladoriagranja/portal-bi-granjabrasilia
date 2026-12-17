@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from comercial_acesso import identity
 
 COMPANIES = {'grupo':'Grupo Brasília','brasilia':'Granja Brasília','salome':'Granja Salomé','beira-rio':'Beira Rio','aas':'AAS'}
-ACCOUNTS = {'200':'Receita operacional líquida','300':'Custo dos produtos e serviços vendidos','400':'Despesas operacionais','700':'EBITDA / LAJIDA / Lucro bruto','750':'EBIT / LAJIR / Lucro operacional','900':'Resultado do exercício','990':'RESULTADO LIQUIDO DO EXERCICIO'}
+ACCOUNTS = {'200':'Receita operacional líquida','300':'Custo dos produtos e serviços vendidos','400':'Despesas operacionais','700':'EBITDA / LAJIDA / Lucro bruto','750':'EBIT / LAJIR / Lucro operacional','900':'Resultado do exercício','990':'RESULTADO LIQUIDO DO EXERCICIO','7000':'DEPRECIACAO','7500':'DESPESAS/RECEITAS FINANCEIRAS','7700':'OUTRAS RECEITAS E DESPESAS','8000':'IMPOSTOS DIVERSOS','8500':'PARTICIPACAO','9000':'INVESTIMENTO'}
 ZERO = Decimal(0)
 
 def admin(user):
