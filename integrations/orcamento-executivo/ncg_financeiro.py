@@ -105,13 +105,15 @@ def registrar_ncg(router,banco):
   from decimal import Decimal
   from datetime import date
   from orcamento_executivo import mappings,month_shift
+  empresa=','.join(v.strip() for v in empresa.split(',') if v.strip()!='19') or '-' if empresa is not None else None
   report=ncg(empresa)
+  report['empresas']=[r for r in report['empresas'] if r['empresa']!='19']
   if not report['dados']:return report
   table=report['dados'];months=[v for v in table['colunas'] if re.fullmatch(r'\d{2}/\d{4}',v)]
   source={r[0]:dict(zip(table['colunas'][2:],r[2:])) for r in table['linhas']}
   selected=set(empresa.split(',')) if empresa else {report['empresas'][0]['empresa']}
   names={'1':'brasilia','2':'salome'};areas=mappings().get('areas',{})
-  if len(report['empresas'])==19 and selected=={r['empresa'] for r in report['empresas']}:ids=sorted({str(v) for a in areas.values() for v in a})
+  if len(report['empresas'])==18 and selected=={r['empresa'] for r in report['empresas']}:ids=sorted({str(v) for a in areas.values() for v in a})
   elif selected and all(v in names for v in selected):ids=sorted({str(a) for v in selected for a in areas.get(names[v],[])})
   else:ids=[]
   dre={}
@@ -144,7 +146,7 @@ def registrar_ncg(router,banco):
    delta=minus(val('100',end),val('100',prior));adjusted=minus(annual_ebitda,delta)
    v[:8]=[annual_fin,annual_ebitda,ratio(annual_fin,annual_ebitda),annual_fin,adjusted,annual_ebitda,delta,ratio(annual_fin,adjusted)]
    v[15]=annual_ebitda;v[16]=ratio(v[8],annual_ebitda);values[year]=v
-  months=[year for year in historical_years if year in values]+months
+  months=[m for m in months if m.endswith('/2026')]
   labels=['PMT (Despesas financeiras) · Conta 7503','EBITDA mensal · Conta 700','Cobertura de juros % (1)','PMT (Despesas financeiras) · Conta 7503','EBITDA − Δ NCG','EBITDA · Conta 700','Δ NCG','Cobertura de juros % (2)','Dívida onerosa','Saldo devedor de empréstimos e financiamentos','Endividamento bancário curto prazo · Conta 5100','Endividamento bancário longo prazo · Conta 5105','Aplicações bancárias · Conta 1250','Contas bancárias · Conta 1200','Caixa · Conta 1100','EBITDA · Últimos 12 meses','Dívida em múltiplo de EBITDA']
   output=[]
   for i,label in enumerate(labels):
