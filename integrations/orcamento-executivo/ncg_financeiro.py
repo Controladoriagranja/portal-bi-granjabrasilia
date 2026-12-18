@@ -111,7 +111,7 @@ def registrar_ncg(router,banco):
   source={r[0]:dict(zip(table['colunas'][2:],r[2:])) for r in table['linhas']}
   selected=set(empresa.split(',')) if empresa else {report['empresas'][0]['empresa']}
   names={'1':'brasilia','2':'salome'};areas=mappings().get('areas',{})
-  if selected=={r['empresa'] for r in report['empresas']}:ids=sorted({str(v) for a in areas.values() for v in a})
+  if len(report['empresas'])==19 and selected=={r['empresa'] for r in report['empresas']}:ids=sorted({str(v) for a in areas.values() for v in a})
   elif selected and all(v in names for v in selected):ids=sorted({str(a) for v in selected for a in areas.get(names[v],[])})
   else:ids=[]
   dre={}
