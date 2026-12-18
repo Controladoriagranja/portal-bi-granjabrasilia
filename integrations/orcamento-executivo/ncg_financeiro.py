@@ -31,6 +31,22 @@ def importar(path,empresa,nome):
  table=max(tables,key=lambda t:len(t['linhas']))
  with connection() as conn,conn.cursor() as c:
   c.execute('CREATE TABLE IF NOT EXISTS orcamento_html.ncg_gerencial(empresa text PRIMARY KEY,nome text NOT NULL,carregado_em timestamptz NOT NULL DEFAULT now(),dados jsonb NOT NULL)')
+  c.execute('SELECT dados FROM orcamento_html.ncg_gerencial WHERE empresa=%s FOR UPDATE',[empresa])
+  previous=c.fetchone()
+  if previous:
+   old=previous[0];incoming=table
+   months=lambda t:[v for v in t['colunas'][2:] if re.fullmatch(r'\d{2}/\d{4}',v)]
+   oldmonths,newmonths=months(old),months(incoming)
+   allmonths=sorted(set(oldmonths+newmonths),key=lambda v:(v[3:],v[:2]))
+   latestnew=max(newmonths,key=lambda v:(v[3:],v[:2]))>=max(oldmonths,key=lambda v:(v[3:],v[:2]))
+   merged={}
+   for t,new in [(old,False),(incoming,True)]:
+    for row in t['linhas']:
+     item=merged.setdefault(row[0],[row[1],{}])
+     for col,v in zip(t['colunas'][2:],row[2:]):
+      if re.fullmatch(r'\d{2}/\d{4}',col) or (new==latestnew):item[1][col]=v
+   totals=[v for v in (incoming if latestnew else old)['colunas'][2:] if v not in allmonths]
+   table={'colunas':incoming['colunas'][:2]+allmonths+totals,'linhas':[[code,item[0],*[item[1].get(col,'') for col in allmonths+totals]] for code,item in sorted(merged.items(),key=lambda kv:int(kv[0]))]}
   c.execute('INSERT INTO orcamento_html.ncg_gerencial(empresa,nome,dados) VALUES(%s,%s,%s::jsonb) ON CONFLICT(empresa) DO UPDATE SET nome=excluded.nome,dados=excluded.dados,carregado_em=now()',[empresa,nome,json.dumps(table,ensure_ascii=False)])
   from psycopg2 import sql
   c.execute("SELECT DISTINCT grantee FROM information_schema.role_table_grants WHERE table_schema='orcamento_html' AND table_name='acompanhamento_atual' AND privilege_type='SELECT' AND grantee<>'PUBLIC'")
