@@ -135,6 +135,16 @@ def registrar_ncg(router,banco):
    rolling=sum_all([dre.get((month_shift(dt,-n).strftime('%m/%Y'),'700')) for n in range(12)])
    adjusted=minus(ebitda,delta)
    values[m]=[financial,ebitda,ratio(financial,ebitda),financial,adjusted,ebitda,delta,ratio(financial,adjusted),debt,loan,short,long,*cash,rolling,ratio(debt,rolling)]
+  historical_years=sorted({m[3:] for m in months if m[3:]<max(x[3:] for x in months)})
+  for year in historical_years:
+   end='12/'+year;prior='12/'+str(int(year)-1)
+   if end not in values:continue
+   v=list(values[end]);annual_ebitda=sum_all([dre.get((f'{m:02}/'+year,'700')) for m in range(1,13)])
+   annual_fin=sum_all([abs(dre[(f'{m:02}/'+year,'7503')]) if (f'{m:02}/'+year,'7503') in dre else None for m in range(1,13)])
+   delta=minus(val('100',end),val('100',prior));adjusted=minus(annual_ebitda,delta)
+   v[:8]=[annual_fin,annual_ebitda,ratio(annual_fin,annual_ebitda),annual_fin,adjusted,annual_ebitda,delta,ratio(annual_fin,adjusted)]
+   v[15]=annual_ebitda;v[16]=ratio(v[8],annual_ebitda);values[year]=v
+  months=[year for year in historical_years if year in values]+months
   labels=['PMT (Despesas financeiras) · Conta 7503','EBITDA mensal · Conta 700','Cobertura de juros % (1)','PMT (Despesas financeiras) · Conta 7503','EBITDA − Δ NCG','EBITDA · Conta 700','Δ NCG','Cobertura de juros % (2)','Dívida onerosa','Saldo devedor de empréstimos e financiamentos','Endividamento bancário curto prazo · Conta 5100','Endividamento bancário longo prazo · Conta 5105','Aplicações bancárias · Conta 1250','Contas bancárias · Conta 1200','Caixa · Conta 1100','EBITDA · Últimos 12 meses','Dívida em múltiplo de EBITDA']
   output=[]
   for i,label in enumerate(labels):
