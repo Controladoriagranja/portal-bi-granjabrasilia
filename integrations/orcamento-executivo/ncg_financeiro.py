@@ -100,4 +100,51 @@ def registrar_ncg(router,banco):
    ids=[r['empresa'] for r in empresas if r['empresa'] in selecionadas]
    rows=c.execute('SELECT dados,carregado_em FROM orcamento_html.ncg_gerencial WHERE empresa=ANY(%s) ORDER BY empresa::integer',[ids]).fetchall() if ids else []
   return {'ok':True,'empresas':empresas,'dados':consolidar_ncg([r['dados'] for r in rows]),'carregado_em':min((r['carregado_em'] for r in rows),default=None)}
+ @router.get('/endividamento')
+ def endividamento(empresa:str|None=None):
+  from decimal import Decimal
+  from datetime import date
+  from orcamento_executivo import mappings,month_shift
+  report=ncg(empresa)
+  if not report['dados']:return report
+  table=report['dados'];months=[v for v in table['colunas'] if re.fullmatch(r'\d{2}/\d{4}',v)]
+  source={r[0]:dict(zip(table['colunas'][2:],r[2:])) for r in table['linhas']}
+  selected=set(empresa.split(',')) if empresa else {report['empresas'][0]['empresa']}
+  names={'1':'brasilia','2':'salome'};areas=mappings().get('areas',{})
+  if selected=={r['empresa'] for r in report['empresas']}:ids=sorted({str(v) for a in areas.values() for v in a})
+  elif selected and all(v in names for v in selected):ids=sorted({str(a) for v in selected for a in areas.get(names[v],[])})
+  else:ids=[]
+  dre={}
+  if ids:
+   with banco() as c:
+    rows=c.execute("SELECT mes,conta,sum(realizado) valor FROM orcamento_html.acompanhamento_atual WHERE conta IN ('700','7503') AND area=ANY(%s) GROUP BY mes,conta",[ids]).fetchall()
+   dre={(r['mes'].strftime('%m/%Y'),r['conta']):r['valor'] for r in rows}
+  def val(code,m):return _valor_ncg(source.get(code,{}).get(m))
+  def minus(a,b):return None if a is None or b is None else a-b
+  def ratio(a,b):return None if a is None or not b else a/b
+  def sum_all(v):return None if any(x is None for x in v) else sum(v)
+  values={}
+  for m in months:
+   dt=date(int(m[3:]),int(m[:2]),1);prev=month_shift(dt,-1).strftime('%m/%Y')
+   ebitda=dre.get((m,'700'));financial=dre.get((m,'7503'));financial=abs(financial) if financial is not None else None
+   delta=minus(val('100',m),val('100',prev))
+   short,long=val('5100',m),val('5105',m)
+   # Plano 152 apresenta disponibilidades com sinal credor/negativo.
+   cash=[-v if v is not None else None for v in [val('1250',m),val('1200',m),val('1100',m)]]
+   loan=sum_all([short,long]);debt=minus(loan,sum_all(cash))
+   rolling=sum_all([dre.get((month_shift(dt,-n).strftime('%m/%Y'),'700')) for n in range(12)])
+   adjusted=minus(ebitda,delta)
+   values[m]=[financial,ebitda,ratio(financial,ebitda),financial,adjusted,ebitda,delta,ratio(financial,adjusted),debt,loan,short,long,*cash,rolling,ratio(debt,rolling)]
+  labels=['PMT (Despesas financeiras) · Conta 7503','EBITDA mensal · Conta 700','Cobertura de juros % (1)','PMT (Despesas financeiras) · Conta 7503','EBITDA − Δ NCG','EBITDA · Conta 700','Δ NCG','Cobertura de juros % (2)','Dívida onerosa','Saldo devedor de empréstimos e financiamentos','Endividamento bancário curto prazo · Conta 5100','Endividamento bancário longo prazo · Conta 5105','Aplicações bancárias · Conta 1250','Contas bancárias · Conta 1200','Caixa · Conta 1100','EBITDA · Últimos 12 meses','Dívida em múltiplo de EBITDA']
+  output=[]
+  for i,label in enumerate(labels):
+   if i in (0,3,8):output.append(['', {0:'Cobertura de juros · 1',3:'Cobertura de juros · 2',8:'Dívida em múltiplo de EBITDA'}[i],*['' for m in months]])
+   cells=[]
+   for m in months:
+    v=values[m][i]
+    cells.append('—' if v is None else (_formatar_ncg(v*100)+'%' if i in (2,7) else _formatar_ncg(v)+'x' if i==16 else _formatar_ncg(v)))
+   output.append([str(i+1),label,*cells])
+  report['dados']={'colunas':['','Indicador',*months],'linhas':output}
+  report['aviso']='Base: NCG plano 152 e contas 700/7503 da DRE. Indicadores sem base completa são apresentados com travessão.'
+  return report
 if __name__=='__main__':importar(*sys.argv[1:])
