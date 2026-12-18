@@ -81,7 +81,7 @@ opt.series=[{...common,name:revenueName,stack:'receitas',data:fitted.map(row=>ro
 const unit=el.closest('.revenue-panel').querySelector('.chart-unit');
 unit.textContent=adjusted?'Valores reais · Segmentos pequenos ampliados visualmente':'Valores realizados · R$';
 unit.title=adjusted?'A altura de segmentos pequenos é ajustada para acomodar seus rótulos. Os valores financeiros reais estão nos rótulos e no tooltip.':'';
-opt.tooltip.formatter=items=>{const i=items[0].dataIndex,x=data.mensal[i];return '<b>'+esc(fullMonth(x.mes))+'</b><br>Receita líquida: '+esc(money(x.valores['200']))+'<br>'+codes.map(c=>esc(accountLabel(c))+': '+esc(money(x.valores[c]))).join('<br>')+'<br><b>Total líquido: '+esc(money(-totals[i]))+'</b><br>Valores positivos na barra de receita; negativos na barra de custos.';};
+opt.tooltip.formatter=items=>{const i=items[0].dataIndex,x=data.mensal[i];return '<b>'+esc(fullMonth(x.mes))+'</b><br><b>Receita líquida: '+esc(money(x.valores['200']))+'</b><br>'+codes.map(c=>esc(accountLabel(c))+': '+esc(money(x.valores[c]))).join('<br>')+'<br><b>Total de custos / despesas: '+esc(money(-totals[i]))+'</b><br>Valores positivos na barra de receita; negativos na barra de custos.';};
 opt.series.forEach(series=>{series.cursor='pointer';series.itemStyle={...series.itemStyle,opacity:1};series.data=series.data.map((p,i)=>({...p,itemStyle:{opacity:!selectedMonth||data.mensal[i].mes===selectedMonth?1:.35}}));});charts[0].setOption(opt,true);
 $('revenueLabelDetails')?.remove();
 
