@@ -34,12 +34,51 @@ def importar(path,empresa,nome):
   for (role,) in c.fetchall():c.execute(sql.SQL('GRANT SELECT ON orcamento_html.ncg_gerencial TO {}').format(sql.Identifier(role)))
  print(json.dumps({'empresa':empresa,'linhas':len(table['linhas'])}))
 
+def _valor_ncg(value):
+ from decimal import Decimal
+ value=str(value or '').strip()
+ if value in ('','-','\u2014','\u2013'):return None
+ negative=value.startswith('(') and value.endswith(')')
+ number=Decimal(value.strip('()').replace('.','').replace(',','.'))
+ return -number if negative else number
+
+def _formatar_ncg(value):
+ if value is None:return ''
+ formatted=f'{abs(value):,.2f}'.replace(',','_').replace('.',',').replace('_','.')
+ return f'({formatted})' if value<0 else formatted
+
+def consolidar_ncg(tabelas):
+ if not tabelas:return None
+ if len(tabelas)==1:return tabelas[0]
+ from decimal import Decimal
+ meses=sorted({v for t in tabelas for v in t['colunas'][2:] if re.fullmatch(r'\d{2}/\d{4}',v)},key=lambda v:(v[3:],v[:2]))
+ extras=list(dict.fromkeys(v for t in tabelas for v in t['colunas'][2:] if v not in meses))
+ colunas=tabelas[0]['colunas'][:2]+meses+extras
+ contas={}
+ for t in tabelas:
+  for linha in t['linhas']:
+   codigo=str(linha[0]).strip()
+   conta=contas.setdefault(codigo,[linha[1],{}])
+   for col,value in zip(t['colunas'][2:],linha[2:]):
+    n=_valor_ncg(value)
+    if n is not None:conta[1][col]=conta[1].get(col,Decimal(0))+n
+ linhas=[[codigo,nome,*[_formatar_ncg(valores.get(col)) for col in colunas[2:]]] for codigo,(nome,valores) in sorted(contas.items(),key=lambda item:int(item[0]))]
+ return {'colunas':colunas,'linhas':linhas}
+
 def registrar_ncg(router,banco):
  @router.get('/ncg')
  def ncg(empresa:str|None=None):
   with banco() as c:
    if not c.execute("SELECT to_regclass('orcamento_html.ncg_gerencial') t").fetchone()['t']:return {'ok':True,'empresas':[],'dados':None}
    empresas=c.execute('SELECT empresa,nome,carregado_em FROM orcamento_html.ncg_gerencial ORDER BY empresa::integer').fetchall()
-   row=c.execute('SELECT dados,carregado_em FROM orcamento_html.ncg_gerencial WHERE empresa=%s',[empresa or (empresas[0]['empresa'] if empresas else '')]).fetchone()
-  return {'ok':True,'empresas':empresas,'dados':row['dados'] if row else None,'carregado_em':row['carregado_em'] if row else None}
+   # Reutilizar a identificacao oficial do Agrosys da ultima carga de Projetos.
+   nomes={'1':'Granja Brasilia Agroindustrial Avicola Ltda','2':'Granja Salome Ltda.'}
+   if c.execute("SELECT to_regclass('orcamento_html.projetos') IS NOT NULL AND to_regclass('orcamento_html.projetos_cargas') IS NOT NULL t").fetchone()['t']:
+    for r in c.execute("""SELECT empresa,max(nullif(trim(secoes#>>'{0,linhas,4,2}'),'')) nome FROM orcamento_html.projetos WHERE carga_id=(SELECT max(id) FROM orcamento_html.projetos_cargas WHERE status='OK') GROUP BY empresa""").fetchall():
+     if r['nome']:nomes[str(r['empresa'])]=r['nome']
+   empresas=[{**r,'nome':nomes.get(str(r['empresa']),r['nome'])} for r in empresas]
+   selecionadas=set(empresa.split(',')) if empresa else {empresas[0]['empresa']} if empresas else set()
+   ids=[r['empresa'] for r in empresas if r['empresa'] in selecionadas]
+   rows=c.execute('SELECT dados,carregado_em FROM orcamento_html.ncg_gerencial WHERE empresa=ANY(%s) ORDER BY empresa::integer',[ids]).fetchall() if ids else []
+  return {'ok':True,'empresas':empresas,'dados':consolidar_ncg([r['dados'] for r in rows]),'carregado_em':min((r['carregado_em'] for r in rows),default=None)}
 if __name__=='__main__':importar(*sys.argv[1:])
