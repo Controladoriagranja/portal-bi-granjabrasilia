@@ -4,16 +4,25 @@ from datetime import datetime
 from fastapi import HTTPException
 
 def importar(path,empresa,nome):
- from bs4 import BeautifulSoup
+ from html.parser import HTMLParser
  from servico_zootecnico import banco
- soup=BeautifulSoup(open(path,encoding='utf-8').read(),'html.parser')
- tables=[]
- for table in soup.find_all('table'):
-  rows=[[c.get_text(' ',strip=True) for c in tr.find_all(['td','th'],recursive=False)] for tr in table.find_all('tr')]
-  for i,row in enumerate(rows):
-   if any(re.fullmatch(r'\d{2}/\d{4}',v) for v in row) and any('conta' in v.lower() for v in row):
-    selected=[r for r in rows[i+1:] if len(r)==len(row) and re.fullmatch(r'\d+',r[0] or '')]
-    if selected:tables.append(dict(colunas=row,linhas=selected))
+ class Rows(HTMLParser):
+  def __init__(self):super().__init__();self.rows=[];self.row=None;self.cell=None
+  def handle_starttag(self,t,attrs):
+   if t=='tr':self.row=[]
+   if t in ('td','th') and self.row is not None:self.cell=[]
+  def handle_data(self,d):
+   if self.cell is not None:self.cell.append(d)
+  def handle_endtag(self,t):
+   if t in ('td','th') and self.cell is not None:
+    if self.row is not None:self.row.append(' '.join(' '.join(self.cell).split()))
+    self.cell=None
+   if t=='tr' and self.row is not None:self.rows.append(self.row);self.row=None
+ parser=Rows();parser.feed(open(path,encoding='utf-8').read());rows=parser.rows;tables=[]
+ for i,row in enumerate(rows):
+  if any(re.fullmatch(r'\d{2}/\d{4}',v) for v in row) and any('conta' in v.lower() for v in row):
+   selected=[r for r in rows[i+1:] if len(r)==len(row) and re.fullmatch(r'\d+',r[0] or '')]
+   if selected:tables.append(dict(colunas=row,linhas=selected))
  if not tables:raise ValueError('Tabela gerencial com contas e meses não encontrada; carga anterior preservada')
  table=max(tables,key=lambda t:len(t['linhas']))
  with banco() as c:
