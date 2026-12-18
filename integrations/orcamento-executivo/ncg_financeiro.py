@@ -24,6 +24,9 @@ def importar(path,empresa,nome):
   if any(re.fullmatch(r'\d{2}/\d{4}',v) for v in row) and any('conta' in v.lower() for v in row):
    selected=[r for r in rows[i+1:] if len(r)==len(row) and re.fullmatch(r'\d+',r[0] or '')]
    if selected:tables.append(dict(colunas=row,linhas=selected))
+ identity=next((r[0] for r in rows if r and re.match(r'^0*'+re.escape(str(int(empresa)))+r'\s*-\s*',r[0])),None)
+ if not identity:raise ValueError('Empresa esperada não confirmada no cabeçalho do relatório')
+ nome=re.sub(r'^\d+\s*-\s*','',identity)
  if not tables:raise ValueError('Tabela gerencial com contas e meses não encontrada; carga anterior preservada')
  table=max(tables,key=lambda t:len(t['linhas']))
  with connection() as conn,conn.cursor() as c:
