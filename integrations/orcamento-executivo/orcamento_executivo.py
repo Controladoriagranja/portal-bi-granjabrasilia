@@ -238,4 +238,6 @@ def criar_router_orcamento_executivo(banco):
                 'periodos':periods,'ordem_contas':[r['conta'] for r in dre_plan_order(plan)],'dia_consulta':serial(dia)}
     from projetos_financeiro import criar_router_projetos
     router.include_router(criar_router_projetos(banco))
+    from ncg_financeiro import registrar_ncg
+    registrar_ncg(router,banco)
     return router
