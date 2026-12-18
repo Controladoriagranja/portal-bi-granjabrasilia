@@ -158,7 +158,7 @@ def registrar_ncg(router,banco):
    cells=[]
    for m in months:
     v=values[m][i]
-    cells.append('—' if v is None else (_formatar_ncg(v*100)+'%' if i in (2,7) else _formatar_ncg(v)+'x' if i==16 else _formatar_ncg(v)))
+    cells.append('—' if v is None else (_formatar_ncg(v*100)+'%' if i in (2,7) else _formatar_ncg(v)))
    output.append([str(i+1),label,*cells])
   report['dados']={'colunas':['','Indicador',*months],'linhas':output}
   report['aviso']='Base: NCG plano 152 e contas 700/7503 da DRE. Indicadores sem base completa são apresentados com travessão.'
