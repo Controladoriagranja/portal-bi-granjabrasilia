@@ -89,7 +89,7 @@ def registrar_ncg(router,banco):
  def ncg(empresa:str|None=None):
   with banco() as c:
    if not c.execute("SELECT to_regclass('orcamento_html.ncg_gerencial') t").fetchone()['t']:return {'ok':True,'empresas':[],'dados':None}
-   empresas=c.execute('SELECT empresa,nome,carregado_em FROM orcamento_html.ncg_gerencial ORDER BY empresa::integer').fetchall()
+   empresas=c.execute('SELECT empresa,nome,carregado_em FROM orcamento_html.ncg_gerencial WHERE validada ORDER BY empresa::integer').fetchall()
    # Reutilizar a identificacao oficial do Agrosys da ultima carga de Projetos.
    nomes={'1':'Granja Brasilia Agroindustrial Avicola Ltda','2':'Granja Salome Ltda.'}
    if c.execute("SELECT to_regclass('orcamento_html.projetos') IS NOT NULL AND to_regclass('orcamento_html.projetos_cargas') IS NOT NULL t").fetchone()['t']:
@@ -98,7 +98,7 @@ def registrar_ncg(router,banco):
    empresas=[{**r,'nome':nomes.get(str(r['empresa']),r['nome'])} for r in empresas]
    selecionadas=set(empresa.split(',')) if empresa else {empresas[0]['empresa']} if empresas else set()
    ids=[r['empresa'] for r in empresas if r['empresa'] in selecionadas]
-   rows=c.execute('SELECT dados,carregado_em FROM orcamento_html.ncg_gerencial WHERE empresa=ANY(%s) ORDER BY empresa::integer',[ids]).fetchall() if ids else []
+   rows=c.execute('SELECT dados,carregado_em FROM orcamento_html.ncg_gerencial WHERE validada AND empresa=ANY(%s) ORDER BY empresa::integer',[ids]).fetchall() if ids else []
   return {'ok':True,'empresas':empresas,'dados':consolidar_ncg([r['dados'] for r in rows]),'carregado_em':min((r['carregado_em'] for r in rows),default=None)}
  @router.get('/endividamento')
  def endividamento(empresa:str|None=None):
