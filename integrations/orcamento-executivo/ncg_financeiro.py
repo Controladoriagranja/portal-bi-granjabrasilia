@@ -27,8 +27,12 @@ def importar(path,empresa,nome):
  identity=next((r[0] for r in rows if r and re.match(r'^0*'+re.escape(str(int(empresa)))+r'\s*-\s*',r[0])),None)
  if not identity:raise ValueError('Empresa esperada não confirmada no cabeçalho do relatório')
  nome=re.sub(r'^\d+\s*-\s*','',identity)
- if not tables:raise ValueError('Tabela gerencial com contas e meses não encontrada; carga anterior preservada')
- table=max(tables,key=lambda t:len(t['linhas']))
+ if not tables:
+  period=next((r[4] for r in rows if r and r[0]==identity and len(r)>5 and r[5].startswith('152 -')),None)
+  match=re.fullmatch(r'Jan/(\d{2}) at[eé] Dez/\1',period or '')
+  if not match:raise ValueError('Fonte sem tabela nem período anual confirmado: carga preservada')
+  year='20'+match[1];table={'colunas':['Conta','Conta Nome',*[f'{m:02}/'+year for m in range(1,13)]],'linhas':[]}
+ else:table=max(tables,key=lambda t:len(t['linhas']))
  with connection() as conn,conn.cursor() as c:
   c.execute('CREATE TABLE IF NOT EXISTS orcamento_html.ncg_gerencial(empresa text PRIMARY KEY,nome text NOT NULL,carregado_em timestamptz NOT NULL DEFAULT now(),dados jsonb NOT NULL)')
   c.execute('SELECT dados FROM orcamento_html.ncg_gerencial WHERE empresa=%s FOR UPDATE',[empresa])
@@ -44,7 +48,7 @@ def importar(path,empresa,nome):
     for row in t['linhas']:
      item=merged.setdefault(row[0],[row[1],{}])
      for col,v in zip(t['colunas'][2:],row[2:]):
-      if re.fullmatch(r'\d{2}/\d{4}',col) or (new==latestnew):item[1][col]=v
+      if (re.fullmatch(r'\d{2}/\d{4}',col) and (new or col not in newmonths)) or (not re.fullmatch(r'\d{2}/\d{4}',col) and new==latestnew):item[1][col]=v
    totals=[v for v in (incoming if latestnew else old)['colunas'][2:] if v not in allmonths]
    table={'colunas':incoming['colunas'][:2]+allmonths+totals,'linhas':[[code,item[0],*[item[1].get(col,'') for col in allmonths+totals]] for code,item in sorted(merged.items(),key=lambda kv:int(kv[0]))]}
   c.execute('INSERT INTO orcamento_html.ncg_gerencial(empresa,nome,dados) VALUES(%s,%s,%s::jsonb) ON CONFLICT(empresa) DO UPDATE SET nome=excluded.nome,dados=excluded.dados,carregado_em=now()',[empresa,nome,json.dumps(table,ensure_ascii=False)])
