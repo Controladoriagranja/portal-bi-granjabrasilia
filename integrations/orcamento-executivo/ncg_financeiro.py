@@ -5,7 +5,8 @@ from fastapi import HTTPException
 
 def importar(path,empresa,nome):
  from html.parser import HTMLParser
- from servico_zootecnico import banco
+ sys.path.insert(0,str(__import__('pathlib').Path(r'\\192.168.1.139\Controladoria\BI_Granja')/'PortalBI/BI_Suprimentos_novo/etl'))
+ from suprimentos_store import connection
  class Rows(HTMLParser):
   def __init__(self):super().__init__();self.rows=[];self.row=None;self.cell=None
   def handle_starttag(self,t,attrs):
@@ -25,9 +26,12 @@ def importar(path,empresa,nome):
    if selected:tables.append(dict(colunas=row,linhas=selected))
  if not tables:raise ValueError('Tabela gerencial com contas e meses não encontrada; carga anterior preservada')
  table=max(tables,key=lambda t:len(t['linhas']))
- with banco() as c:
+ with connection() as conn,conn.cursor() as c:
   c.execute('CREATE TABLE IF NOT EXISTS orcamento_html.ncg_gerencial(empresa text PRIMARY KEY,nome text NOT NULL,carregado_em timestamptz NOT NULL DEFAULT now(),dados jsonb NOT NULL)')
   c.execute('INSERT INTO orcamento_html.ncg_gerencial(empresa,nome,dados) VALUES(%s,%s,%s::jsonb) ON CONFLICT(empresa) DO UPDATE SET nome=excluded.nome,dados=excluded.dados,carregado_em=now()',[empresa,nome,json.dumps(table,ensure_ascii=False)])
+  from psycopg2 import sql
+  c.execute("SELECT DISTINCT grantee FROM information_schema.role_table_grants WHERE table_schema='orcamento_html' AND table_name='acompanhamento_atual' AND privilege_type='SELECT' AND grantee<>'PUBLIC'")
+  for (role,) in c.fetchall():c.execute(sql.SQL('GRANT SELECT ON orcamento_html.ncg_gerencial TO {}').format(sql.Identifier(role)))
  print(json.dumps({'empresa':empresa,'linhas':len(table['linhas'])}))
 
 def registrar_ncg(router,banco):
