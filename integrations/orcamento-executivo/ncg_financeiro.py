@@ -135,9 +135,11 @@ def registrar_ncg(router,banco):
    ebitda=dre.get((m,'700'));financial=dre.get((m,'7503'));financial=abs(financial) if financial is not None else None
    delta=minus(val('100',m),val('100',prev))
    short,long=val('5100',m),val('5105',m)
+   duplicates=val('5101',m)
+   if duplicates is None:duplicates=Decimal(0)
    # Plano 152 apresenta disponibilidades com sinal credor/negativo.
    cash=[-v if v is not None else None for v in [val('1250',m),val('1200',m),val('1100',m)]]
-   loan=sum_all([short,long]);debt=minus(loan,sum_all(cash))
+   loan=sum_all([short,long,duplicates]);debt=minus(loan,sum_all(cash))
    rolling=sum_all([dre.get((month_shift(dt,-n).strftime('%m/%Y'),'700')) for n in range(12)])
    adjusted=minus(ebitda,delta)
    values[m]=[financial,ebitda,ratio(financial,ebitda),financial,adjusted,ebitda,delta,ratio(financial,adjusted),debt,loan,short,long,*cash,rolling,ratio(debt,rolling)]
@@ -160,6 +162,7 @@ def registrar_ncg(router,banco):
     v=values[m][i]
     cells.append('—' if v is None else (_formatar_ncg(v*100)+'%' if i in (2,7) else _formatar_ncg(v)))
    output.append([str(i+1),label,*cells])
+   if i==11:output.append(['5101','Endividamento Duplicatas · Conta 5101',*[_formatar_ncg(val('5101',m) or Decimal(0)) for m in months]])
   report['dados']={'colunas':['','Indicador',*months],'linhas':output}
   report['aviso']='Base: NCG plano 152 e contas 700/7503 da DRE. Indicadores sem base completa são apresentados com travessão.'
   return report
