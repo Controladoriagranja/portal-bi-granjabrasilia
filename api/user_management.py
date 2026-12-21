@@ -36,12 +36,8 @@ def allowed_request(user, path, method):
 
 
 def admin_only_report(report):
-    from urllib.parse import urlsplit
-    import unicodedata
-    path=urlsplit(str(report.get('url') or '')).path.lower().rstrip('/')
-    title=''.join(c for c in unicodedata.normalize('NFKD',str(report.get('title') or report.get('titulo') or '')) if not unicodedata.combining(c)).strip().lower()
-    return (path in {'/portal-bi-granjabrasilia/controladoria','/portal-bi-granjabrasilia/controladoria/index.html'}
-            or title == 'conferencia de fretes')
+    # Conferencia de Fretes segue as permissoes de relatorio/setor da Logistica.
+    return False
 
 
 def executive_report(report):

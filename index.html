@@ -5869,9 +5869,7 @@ function initPortal() {
 const GENERAL_ADMIN_REPORT = Object.freeze({id:-20261113,title:'Visão Geral',desc:'Mapa de calor dos indicadores · Em desenvolvimento · Acesso restrito',sector:'',url:'https://controladoriagranja.github.io/bi-visao-geral/?v=20261130-custos-4'});
 function canAccessGeneralView(u) { return Boolean(u && (['admin', 'director', 'diretor'].includes(u.role))); }
 function isAdminOnlyReport(report) {
-  const title=String(report?.title||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
-  let path='';try{path=new URL(report?.url||'',location.href).pathname.toLowerCase().replace(/\/+$/,'');}catch(_){}
-  return ['conferencia de fretes'].includes(title)||['/portal-bi-granjabrasilia/controladoria','/portal-bi-granjabrasilia/controladoria/index.html'].includes(path);
+  return false; // Conferencia de Fretes usa as permissoes existentes da Logistica.
 }
 function isExecutiveReport(report) {
   const title=String(report?.title||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
