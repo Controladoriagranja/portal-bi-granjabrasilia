@@ -94,10 +94,10 @@ def registrar_ncg(router,banco):
   from orcamento_executivo import mappings
   ids=sorted({str(v)for a in mappings().get('areas',{}).values()for v in a})
   with banco()as c:
-   rows=c.execute("SELECT r.mes,-r.valor_origem capital,r.carregado_em,(SELECT sum(d.realizado) FROM orcamento_html.acompanhamento_atual d WHERE d.conta='750' AND d.mes=r.mes AND d.area=ANY(%s)) ebit FROM orcamento_html.roce_capital r ORDER BY r.mes",[ids]).fetchall()
+   rows=c.execute("SELECT r.mes,r.valor_origem,r.ativo_origem,r.passivo_origem,-r.valor_origem capital,r.carregado_em,(SELECT sum(d.realizado) FROM orcamento_html.acompanhamento_atual d WHERE d.conta='750' AND d.mes=r.mes AND d.area=ANY(%s)) ebit FROM orcamento_html.roce_capital r ORDER BY r.mes",[ids]).fetchall()
   months=[r['mes'].strftime('%m/%Y')for r in rows]
   fmt=lambda v:_formatar_ncg(v)if v is not None else '—'
-  values=[['750','EBIT/LAJIR/LUCRO OPERACIONAL (REAL)',*[fmt(r['ebit'])for r in rows]],['—','Capital Empregado',*[fmt(r['capital'])for r in rows]],['—','ROCE (REAL)',*[fmt(r['ebit']/r['capital']*100)+'%'if r['ebit']is not None and r['capital']else '—'for r in rows]]]
+  values=[['1','CAPITAL EMPREGADO',*[fmt(r['valor_origem'])for r in rows]],['2','...Ativo Total',*[fmt(r['ativo_origem'])for r in rows]],['3','...Passivo Circulante',*[fmt(r['passivo_origem'])for r in rows]],['750','EBIT/LAJIR/LUCRO OPERACIONAL (REAL)',*[fmt(r['ebit'])for r in rows]],['—','Capital Empregado',*[fmt(r['capital'])for r in rows]],['—','ROCE (REAL)',*[fmt(r['ebit']/r['capital']*100)+'%'if r['ebit']is not None and r['capital']else '—'for r in rows]]]
   return {'ok':True,'empresas':[{'empresa':'grupo','nome':'Grupo Brasília · Empresas 1 a 18'}],'dados':{'colunas':['Conta','Descrição',*months],'linhas':values}if empresa!='-'else None,'carregado_em':max((r['carregado_em']for r in rows),default=None)}
 
  @router.get('/ncg')
