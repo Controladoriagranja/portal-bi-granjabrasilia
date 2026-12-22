@@ -3789,10 +3789,10 @@
   #view-reports .reports-filters { padding-bottom:18px; border-bottom:1px solid var(--border); margin-bottom:18px; }
   #view-reports #reportTabs { display:flex; flex-wrap:wrap; align-items:center; gap:6px; overflow:visible; margin:0; padding:0; border:0; }
   #view-reports .report-sector-chip { display:inline-flex; align-items:center; gap:5px; max-width:100%; min-height:38px; padding:8px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); cursor:pointer; font-size:12px; overflow-wrap:anywhere; transition:background-color 180ms ease,border-color 180ms ease,color 180ms ease; }
-  #view-reports .report-sector-chip input { appearance:auto; width:15px; height:15px; flex-shrink:0; margin:0; accent-color:var(--chip-color,var(--accent)); cursor:pointer; }
-  #view-reports .report-sector-chip:hover { border-color:var(--chip-color,var(--accent)); }
-  #view-reports .report-sector-chip.selected { background:var(--chip-color,var(--accent)); border-color:var(--chip-color,var(--accent)); color:var(--chip-ink,#fff); }
-  #view-reports .report-sector-chip:focus-within { outline:2px solid var(--chip-color,var(--accent)); outline-offset:3px; }
+  #view-reports .report-sector-chip input { appearance:auto; width:15px; height:15px; flex-shrink:0; margin:0; accent-color:var(--accent); cursor:pointer; }
+  #view-reports .report-sector-chip:hover { border-color:var(--accent); }
+  #view-reports .report-sector-chip.selected { background:var(--accent); border-color:var(--accent); color:#fff; }
+  #view-reports .report-sector-chip:focus-within { outline:2px solid var(--accent); outline-offset:3px; }
   #view-reports button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
   #view-reports #reportSectorToggle { display:none; width:100%; min-height:44px; padding:10px 12px; text-align:left; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); font:inherit; font-size:14px; }
   #view-reports #reportSectorToggle::after { content:'\2304'; float:right; }
@@ -6032,12 +6032,6 @@ function renderReportTabs() {
     const label = document.createElement('label');
     label.className = 'report-sector-chip';
     label.dataset.sector = code;
-    const color = code === 'all' ? null : sectorColor(code);
-    if (/^#[0-9a-f]{6}$/i.test(color || '')) {
-      label.style.setProperty('--chip-color', color);
-      const rgb = color.slice(1).match(/../g).map(v => parseInt(v, 16)/255).map(v => v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4);
-      label.style.setProperty('--chip-ink', rgb[0]*.2126 + rgb[1]*.7152 + rgb[2]*.0722 > .179 ? '#000000' : '#ffffff');
-    }
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox'; checkbox.value = code;
     checkbox.addEventListener('change', () => filterReportTab(code));
