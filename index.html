@@ -3798,6 +3798,8 @@
   #view-reports button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
   #view-reports #reportSectorToggle { display:none; width:100%; min-height:44px; padding:10px 12px; text-align:left; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); font:inherit; font-size:14px; }
   #view-reports #reportSectorToggle::after { content:'\2304'; float:right; }
+  #view-reports .report-sector-search { display:none; }
+  #view-reports .report-sector-chip[hidden] { display:none!important; }
   #view-reports .report-sector-carousel { display:flex; align-items:center; gap:6px; min-width:0; }
   #view-reports .report-sector-arrow { display:inline-flex; align-items:center; justify-content:center; flex:0 0 32px; width:32px; height:32px; border:0; border-radius:50%; background:var(--surface); color:var(--text); font-size:25px; line-height:1; }
   #view-reports .report-sector-arrow:hover { background:var(--surface2); }
@@ -3818,7 +3820,14 @@
   #view-reports #allReportGrid > .report-card { animation:report-filter-in 180ms ease-out; }
   @keyframes report-filter-in { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
   @media (max-width:767px) {
-    #view-reports .report-sector-carousel { display:block; }
+    #view-reports .reports-filters { position:relative; }
+    #view-reports .report-sector-carousel { display:none; position:absolute; top:calc(100% - 12px); left:0; right:0; z-index:50; padding:8px; border:1px solid var(--border); border-radius:10px; background:var(--surface); box-shadow:0 8px 24px #00000018; }
+    #view-reports .report-sector-carousel.expanded { display:block; }
+    #view-reports .report-sector-search { display:block; padding-bottom:8px; }
+    #view-reports #reportSectorSearch { width:100%; min-height:40px; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--bg)!important; color:var(--text)!important; font:inherit; font-size:14px; }
+    #view-reports #reportTabs.expanded { flex-direction:column; align-items:stretch; flex-wrap:nowrap; gap:2px; max-height:min(320px,45dvh); overflow-y:auto; overscroll-behavior:contain; }
+    #view-reports #reportTabs .report-sector-chip { flex:0 0 auto; width:100%; justify-content:flex-start; padding:10px; font-size:14px; }
+
     #view-reports .report-sector-arrow { display:none; }
     .main > .content:has(> #view-reports.active) { padding:12px; }
     #view-reports .reports-toolbar { gap:12px; margin-bottom:16px; }
@@ -4024,12 +4033,13 @@
         </div>
         <div class="reports-filters">
           <div class="reports-filter-label" id="reportSectorLabel">Filtrar por setor</div>
-          <div class="report-sector-carousel">
+          <button id="reportSectorToggle" type="button" aria-expanded="false" aria-controls="reportTabs" onclick="toggleReportSectorPicker()">Todos os setores</button>
+          <div class="report-sector-carousel" id="reportSectorPanel">
+            <div class="report-sector-search"><input id="reportSectorSearch" type="search" aria-label="Pesquisar setor" placeholder="Pesquisar setor..." oninput="searchReportSectors(this.value)"></div>
             <button type="button" id="reportSectorPrev" class="report-sector-arrow" aria-label="Ver setores anteriores" aria-controls="reportTabs" onclick="scrollReportSectors(-1)" hidden>&#8249;</button>
             <div id="reportTabs" role="group" aria-labelledby="reportSectorLabel"></div>
             <button type="button" id="reportSectorNext" class="report-sector-arrow" aria-label="Ver próximos setores" aria-controls="reportTabs" onclick="scrollReportSectors(1)" hidden>&#8250;</button>
           </div>
-          <button id="reportSectorToggle" type="button" aria-expanded="false" aria-controls="reportTabs" onclick="toggleReportSectorPicker()">Todos os setores</button>
         </div>
         <div class="reports-results"><h3 id="reportResultsTitle">Todos os relatórios</h3><span id="reportResultsCount" role="status" aria-live="polite"></span></div>
         <div id="reportEmpty" hidden><p>Nenhum relatório encontrado para estes filtros.</p><button type="button" onclick="resetReportFilters()">Limpar filtros</button></div>
@@ -6046,7 +6056,15 @@ function updateReportSectorArrows() {
 }
 function scrollReportSectors(direction) {
   const tabs = document.getElementById('reportTabs');
-  tabs.scrollBy({left:direction * Math.max(160, tabs.clientWidth * .75),
+  const max = Math.max(0, tabs.scrollWidth - tabs.clientWidth);
+  const edge = tabs.getBoundingClientRect().left + 3;
+  const positions = [...tabs.querySelectorAll('.report-sector-chip')]
+    .filter(chip => !chip.hidden)
+    .map(chip => Math.max(0, Math.min(max, tabs.scrollLeft + chip.getBoundingClientRect().left - edge)));
+  const target = direction > 0
+    ? positions.find(left => left > tabs.scrollLeft + 1) ?? max
+    : positions.reverse().find(left => left < tabs.scrollLeft - 1) ?? 0;
+  tabs.scrollTo({left:target,
     behavior:window.matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth'});
 }
 function setupReportSectorCarousel() {
@@ -6074,7 +6092,39 @@ function toggleReportSectorPicker() {
   const expanded = toggle.getAttribute('aria-expanded') !== 'true';
   toggle.setAttribute('aria-expanded', String(expanded));
   document.getElementById('reportTabs').classList.toggle('expanded', expanded);
+  document.getElementById('reportSectorPanel')?.classList.toggle('expanded', expanded);
+  if (expanded) {
+    const search = document.getElementById('reportSectorSearch');
+    if (search) search.value = '';
+    searchReportSectors('');
+  }
 }
+function searchReportSectors(value) {
+  const query = normalizeReportSearch(value).trim();
+  document.querySelectorAll('#reportTabs .report-sector-chip').forEach(chip => {
+    chip.hidden = !normalizeReportSearch(chip.textContent).includes(query);
+  });
+}
+function closeReportSectorPicker() {
+  document.getElementById('reportSectorToggle')?.setAttribute('aria-expanded', 'false');
+  document.getElementById('reportTabs')?.classList.toggle('expanded', false);
+  document.getElementById('reportSectorPanel')?.classList.toggle('expanded', false);
+  searchReportSectors('');
+}
+document.addEventListener?.('pointerdown', event => {
+  const panel = document.getElementById('reportSectorPanel');
+  const toggle = document.getElementById('reportSectorToggle');
+  if (toggle?.getAttribute('aria-expanded') === 'true' && !panel?.contains(event.target) && !toggle.contains(event.target)) closeReportSectorPicker();
+});
+document.addEventListener?.('keydown', event => {
+  const toggle = document.getElementById('reportSectorToggle');
+  if (event.key === 'Escape' && toggle?.getAttribute('aria-expanded') === 'true') {
+    closeReportSectorPicker(); toggle.focus();
+  }
+});
+window.addEventListener?.('resize', () => {
+  if (window.matchMedia('(min-width:768px)').matches) closeReportSectorPicker();
+});
 function renderReportTabs() {
   const available = new Set(getUserAccessItems().map(x => x.report.sector).filter(Boolean));
   const sectors = [...new Set([...SECTORS, ...available])].filter(s => available.has(s));

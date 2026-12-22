@@ -16,8 +16,10 @@ class Element {
   focus() { this.focused=true; }
 }
 const elements = Object.fromEntries(['reportTabs','reportSectorToggle','reportSearch','reportSearchClear','reportResultsTitle','reportResultsCount','reportEmpty','allReportGrid'].map(id=>[id,new Element()]));
+const menuEvents={};
 const context=vm.createContext({
-  document:{getElementById:id=>elements[id],createElement:()=>new Element(),querySelectorAll:()=>elements.reportTabs.children},
+  window:{},
+  document:{addEventListener:(key,fn)=>menuEvents[key]=fn,getElementById:id=>elements[id],createElement:()=>new Element(),querySelectorAll:()=>elements.reportTabs.children},
   Option:function(text,value){this.text=text;this.value=value;},
 });
 let source=html.slice(html.indexOf('function getUserReports()'),html.indexOf('function canOpenReportPage'));
@@ -79,7 +81,7 @@ assert(!html.includes('<button type="button" class="pwa-install-button" data-pwa
 console.log(`${count} checks passed; all inline scripts parsed. DOM and permission fixtures simulated.`);
 
 // Desktop carousel geometry and reduced-motion behavior, without a browser.
-const carouselTabs={scrollWidth:1800,clientWidth:900,scrollLeft:0,scrollBy(args){this.lastScroll=args;}};
+const carouselTabs={scrollWidth:1800,clientWidth:900,scrollLeft:0,scrollTo(args){this.lastScroll=args;},getBoundingClientRect:()=>({left:0}),querySelectorAll(){return [0,90,230,420,650,920].map(left=>({hidden:false,getBoundingClientRect:()=>({left:left-this.scrollLeft+3})}));}};
 const prev={},next={};let desktop=true,reduced=false;
 const carousel=vm.createContext({
   document:{getElementById:id=>({reportTabs:carouselTabs,reportSectorPrev:prev,reportSectorNext:next})[id]},
@@ -92,6 +94,23 @@ carouselTabs.scrollLeft=400;update();check(prev.hidden,false);check(next.hidden,
 carouselTabs.scrollLeft=900;update();check(prev.hidden,false);check(next.hidden,true);
 carouselTabs.scrollWidth=900;carouselTabs.scrollLeft=0;update();check(prev.hidden,true);check(next.hidden,true);
 carouselTabs.scrollWidth=1800;desktop=false;update();check(prev.hidden,true);check(next.hidden,true);
-desktop=true;vm.runInContext('scrollReportSectors(1)',carousel);check(carouselTabs.lastScroll.left,675);check(carouselTabs.lastScroll.behavior,'smooth');
-reduced=true;vm.runInContext('scrollReportSectors(-1)',carousel);check(carouselTabs.lastScroll.left,-675);check(carouselTabs.lastScroll.behavior,'instant');
+desktop=true;vm.runInContext('scrollReportSectors(1)',carousel);check(carouselTabs.lastScroll.left,90);check(carouselTabs.lastScroll.behavior,'smooth');
+carouselTabs.scrollLeft=230;reduced=true;vm.runInContext('scrollReportSectors(-1)',carousel);check(carouselTabs.lastScroll.left,90);check(carouselTabs.lastScroll.behavior,'instant');
 console.log('14 carousel checks passed (simulated dimensions).');
+
+run('toggleReportSectorPicker()');
+elements.reportTabs.children[0].textContent='Todos';
+elements.reportTabs.children[1].textContent='Matrizes';
+run("searchReportSectors('MATRIZES')");check(elements.reportTabs.children[0].hidden,true);check(elements.reportTabs.children[1].hidden,false);
+elements.reportSectorToggle.contains=()=>false;
+menuEvents.pointerdown({target:{}});check(elements.reportSectorToggle.attrs['aria-expanded'],'false');
+check(elements.reportTabs.children[0].hidden,false);
+run('toggleReportSectorPicker()');
+menuEvents.keydown({key:'Escape'});check(elements.reportSectorToggle.attrs['aria-expanded'],'false');check(elements.reportSectorToggle.focused,true);
+console.log('6 mobile list checks passed (simulated DOM).');
+
+carouselTabs.scrollLeft=90;vm.runInContext('scrollReportSectors(1)',carousel);check(carouselTabs.lastScroll.left,230);
+carouselTabs.scrollLeft=120;vm.runInContext('scrollReportSectors(-1)',carousel);check(carouselTabs.lastScroll.left,90);
+carouselTabs.scrollLeft=900;vm.runInContext('scrollReportSectors(1)',carousel);check(carouselTabs.lastScroll.left,900);
+carouselTabs.scrollLeft=0;vm.runInContext('scrollReportSectors(-1)',carousel);check(carouselTabs.lastScroll.left,0);
+console.log('4 additional single-sector boundary checks passed.');
