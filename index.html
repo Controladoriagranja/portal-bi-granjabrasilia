@@ -3967,7 +3967,6 @@
     <div class="nav-item" id="nav-access" style="display:none" onclick="switchView('access', this)">
       <span class="nav-icon">🔐</span> Acessos
     </div>
-    <div class="nav-item" id="nav-planner" style="display:none" onclick="switchView('planner', this)"><span class="nav-icon">▦</span> Planejar Dashboard</div>
     <div class="nav-item" id="nav-reportsmgr" style="display:none" onclick="switchView('reportsmgr', this)">
       <span class="nav-icon">🗂</span> Gerir Relatórios
     </div>
@@ -4384,7 +4383,6 @@
       </div>
 
       <!-- VIEW: REPORTS MANAGER (admin) -->
-      <div class="view" id="view-planner"><iframe id="plannerFrame" title="Planejar Dashboard" style="width:100%;height:calc(100vh - 110px);border:0;border-radius:12px"></iframe></div>
       <div class="view" id="view-reportsmgr">
 
         <!-- FORM PANEL (add) -->
@@ -5874,7 +5872,7 @@ function initPortal() {
 
   document.getElementById('adminSection').style.display = (isAdmin || canTicketPanel) ? 'block' : 'none';
 
-  ['nav-planner','nav-users','nav-access','nav-reportsmgr','nav-sectors','nav-publish','nav-resetdb','nav-updates'].forEach(id => {
+  ['nav-users','nav-access','nav-reportsmgr','nav-sectors','nav-publish','nav-resetdb','nav-updates'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = isAdmin ? 'flex' : 'none';
   });
@@ -5883,7 +5881,7 @@ function initPortal() {
   if (ticketAdminNav) ticketAdminNav.style.display = canTicketPanel ? 'flex' : 'none';
 
   if (isAdmin) {
-    const adminViews = ['view-planner','view-users','view-access','view-reportsmgr','view-sectors','view-updates'];
+    const adminViews = ['view-users','view-access','view-reportsmgr','view-sectors','view-updates'];
     adminViews.forEach(id => {
       const el = document.getElementById(id);
       if (el) el.style.removeProperty('display');
@@ -10479,7 +10477,6 @@ function renderTicketManagers(){
 // NAV
 // ═══════════════════════════════════════
 const viewMeta = {
-  planner: { title:'Planejar Dashboard', sub:'Exemplo de levantamento e desenho · exclusivo Admin' },
   tickets: { title:'Chamados — Dados & Power BI', sub:'Abra e acompanhe solicitações do setor de Dados' },
   ticketadmin: { title:'Central de Chamados', sub:'Fila e gestão dos chamados do setor de Dados' },
   updates: { title:'Central de Atualizações', sub:'Monitore e execute os robôs de atualização do Power BI' },
@@ -10506,7 +10503,7 @@ function switchView(viewId, navEl) {
   }
   if (viewId !== 'tickets') stopTicketFormsImport(true);
   // Proteger rotas administrativas.
-  const adminOnlyViews = ['planner','users','access','reportsmgr','sectors','updates'];
+  const adminOnlyViews = ['users','access','reportsmgr','sectors','updates'];
   if (adminOnlyViews.includes(viewId) && currentUser?.role !== 'admin' && !(viewId === 'users' && canManagePortalUsers())) {
     showToast('Acesso restrito ao administrador.', 'error');
     return;
@@ -10529,7 +10526,6 @@ function switchView(viewId, navEl) {
   }
   if (viewId !== 'updates') stopUpdateMonitor();
   if (viewId === 'changepass') prepareChangePasswordView();
-  if (viewId === 'planner' && !document.getElementById('plannerFrame').getAttribute('src')) document.getElementById('plannerFrame').src='planejador/?v=3-modelos';
   if (viewId === 'sectors') renderSectorsList();
   if (viewId === 'updates') startUpdateMonitor();
   if (viewId === 'tickets') renderTickets();
