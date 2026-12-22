@@ -13,3 +13,11 @@ A integração envia à OpenAI somente o pedido, até oito mensagens recentes e 
 A proposta só substitui o desenho ao clicar Aplicar; Desfazer restaura o anterior. O rascunho continua local e a entrega é exportada; não há envio automático para a equipe. A conversa é mantida somente na tela aberta.
 
 Validação: testes do servidor com respostas simuladas e navegador com chamadas interceptadas. Chamada real depende da credencial e da implantação do backend.
+
+## Modelos e biblioteca visual
+
+A abertura padrão é Montar com modelos, sem depender de IA. Modelos: Compras, Vendas, Produção e Tela em branco. Usar modelo solicita confirmação quando há peças e permite desfazer a troca. Os dados de origem existentes no formulário são preservados.
+
+Arrastar da biblioteca adiciona uma peça; arrastar peças existentes muda a ordem; clique também adiciona. Os componentes permitem editar tipo, título, texto/valor de exemplo, filtros, colunas de tabela, cor e largura (um quarto, um terço, metade ou tela inteira). Duplicar, mover antes/depois e remover ficam no painel de configuração. Botões de Atualizar, Limpar filtros, Exportar Excel, Voltar, Ver detalhes e Maximizar são peças de demonstração; suas ações finais são descritas no campo de comportamento. Não executam cargas nem navegação real.
+
+Os rascunhos anteriores continuam legíveis. A exportação JSON inclui as peças e suas configurações. Acesso continua exclusivo de administrador, validado pelo portal e por /api/auth/me.
