@@ -905,29 +905,6 @@
   .tab:hover { color: var(--text); }
   .tab.active { color: var(--accent2); border-bottom-color: var(--accent2); }
 
-  /* Keep report sectors on one line; scroll only this bar on narrow screens. */
-  #reportTabs {
-    flex-wrap: nowrap;
-    min-width: 0;
-    max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior-x: contain;
-    scrollbar-width: thin;
-    padding-bottom: 2px;
-  }
-  #reportTabs > .tab {
-    flex: 0 0 auto;
-    white-space: nowrap;
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-  }
-  @media (max-width: 767px) {
-    #reportTabs { gap: 2px; margin-bottom: 16px; }
-    #reportTabs > .tab { padding: 10px 12px; }
-  }
-
   /* FORM PANEL */
   .form-panel {
     background: var(--surface);
@@ -3796,6 +3773,46 @@
 
 </style>
 
+<style>
+  #view-reports { min-width: 0; }
+  #view-reports .reports-toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:22px; }
+  #view-reports .reports-toolbar h2 { font-size:20px; margin:0 0 5px; }
+  #view-reports .reports-toolbar p { font-size:12px; color:var(--text-muted); }
+  #view-reports .reports-search { display:flex; align-items:center; gap:8px; width:min(100%,340px); min-height:44px; padding:0 12px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text-muted); }
+  #view-reports .reports-search input { width:100%; min-width:0; padding:10px 0; border:0!important; box-shadow:none!important; background:transparent!important; color:var(--text)!important; font:inherit; font-size:13px; outline:none; }
+  #view-reports .reports-search:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
+  #view-reports .reports-search input::-webkit-search-cancel-button { display:none; }
+  #view-reports button { font-family:inherit; cursor:pointer; }
+  #view-reports .reports-search button { border:0; background:transparent; color:var(--text); font-size:20px; min-width:32px; min-height:40px; }
+  #view-reports .reports-filter-label { text-transform:uppercase; letter-spacing:.08em; font-size:10px; font-weight:600; color:var(--text-muted); margin-bottom:10px; }
+  #view-reports .reports-filters { padding-bottom:18px; border-bottom:1px solid var(--border); margin-bottom:18px; }
+  #view-reports #reportTabs { display:flex; flex-wrap:wrap; align-items:center; gap:8px; overflow:visible; margin:0; padding:0; border:0; }
+  #view-reports #reportTabs button { display:inline-flex; align-items:center; justify-content:center; gap:6px; max-width:100%; min-height:36px; padding:7px 12px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); font-size:12px; line-height:1.4; overflow-wrap:anywhere; transition:background-color 180ms ease,border-color 180ms ease,color 180ms ease; }
+  #view-reports #reportTabs button::before { content:'\2713'; visibility:hidden; width:12px; flex-shrink:0; }
+  #view-reports #reportTabs button:hover { background:var(--surface2); border-color:var(--text-muted); }
+  #view-reports #reportTabs button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
+  #view-reports #reportTabs button[aria-pressed="true"]::before { visibility:visible; }
+  #view-reports button:focus-visible, #view-reports select:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  #view-reports #reportSectorSelect { display:none; width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--surface)!important; color:var(--text)!important; font:inherit; font-size:14px; }
+  #view-reports .reports-results { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  #view-reports .reports-results h3 { font-size:14px; font-weight:600; margin:0; }
+  #view-reports #reportResultsCount { font-size:12px; color:var(--text-muted); }
+  #view-reports #reportEmpty { padding:30px 16px; text-align:center; color:var(--text-muted); border:1px dashed var(--border); border-radius:10px; font-size:13px; }
+  #view-reports #reportEmpty button { margin-top:12px; padding:9px 14px; border:1px solid var(--border); border-radius:8px; color:var(--text); background:var(--surface); }
+  #view-reports #allReportGrid > .report-card { animation:report-filter-in 180ms ease-out; }
+  @keyframes report-filter-in { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
+  @media (max-width:767px) {
+    #view-reports .reports-toolbar { gap:12px; margin-bottom:16px; }
+    #view-reports .reports-search { width:100%; }
+    #view-reports #reportTabs { display:none; }
+    #view-reports #reportSectorSelect { display:block; }
+    #view-reports .reports-filters { padding-bottom:14px; margin-bottom:14px; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    #view-reports #reportTabs button { transition:none; }
+    #view-reports #allReportGrid > .report-card { animation:none; }
+  }
+</style>
 </head>
 <body>
 
@@ -3978,7 +3995,17 @@
 
       <!-- VIEW: REPORTS (full) -->
       <div class="view active" id="view-reports">
-        <div class="tabs" id="reportTabs"></div>
+        <div class="reports-toolbar">
+          <div><h2>Relatórios</h2><p>Todos os relatórios disponíveis para você</p></div>
+          <div class="reports-search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" style="flex-shrink:0"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="reportSearch" type="search" placeholder="Buscar relatório..." aria-label="Buscar relatório" oninput="filterReportTab(activeSectorTab)"><button type="button" aria-label="Limpar pesquisa" onclick="clearReportSearch()" hidden id="reportSearchClear">&times;</button></div>
+        </div>
+        <div class="reports-filters">
+          <div class="reports-filter-label" id="reportSectorLabel">Filtrar por setor</div>
+          <div id="reportTabs" role="group" aria-labelledby="reportSectorLabel"></div>
+          <select id="reportSectorSelect" aria-label="Filtrar por setor" onchange="filterReportTab(this.value)"></select>
+        </div>
+        <div class="reports-results"><h3 id="reportResultsTitle">Todos os relatórios</h3><span id="reportResultsCount" role="status" aria-live="polite"></span></div>
+        <div id="reportEmpty" hidden><p>Nenhum relatório encontrado para estes filtros.</p><button type="button" onclick="resetReportFilters()">Limpar filtros</button></div>
         <div class="report-grid" id="allReportGrid"></div>
       </div>
 
@@ -5975,22 +6002,54 @@ function renderDashboard() {
 // REPORTS VIEW
 // ═══════════════════════════════════════
 let activeSectorTab = 'all';
+function normalizeReportSearch(value) {
+  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+}
 function renderReportTabs() {
   const items = getUserAccessItems();
-  const sectors = [...new Set(items.map(x => x.report.sector).filter(Boolean))];
+  const available = new Set(items.map(x => x.report.sector).filter(Boolean));
+  const sectors = [...new Set([...SECTORS, ...available])].filter(s => available.has(s));
   const tabs = document.getElementById('reportTabs');
-  tabs.innerHTML = `<div class="tab active" onclick="filterReportTab('all',this)">Todos</div>` +
-    sectors.map(s => `<div class="tab" onclick="filterReportTab('${s}',this)">${sectorLabel(s)}</div>`).join('');
-  filterReportTab('all', tabs.firstChild);
+  const select = document.getElementById('reportSectorSelect');
+  tabs.replaceChildren(); select.replaceChildren();
+  for (const code of ['all', ...sectors]) {
+    const label = code === 'all' ? 'Todos' : sectorLabel(code);
+    const button = document.createElement('button');
+    button.type = 'button'; button.dataset.sector = code;
+    button.textContent = label;
+    button.addEventListener('click', () => filterReportTab(code));
+    tabs.append(button);
+    select.add(new Option(label, code));
+  }
+  activeSectorTab = 'all';
+  document.getElementById('reportSearch').value = '';
+  filterReportTab('all');
 }
-
-function filterReportTab(sector, el) {
-  activeSectorTab = sector;
-  document.querySelectorAll('#reportTabs .tab').forEach(t => t.classList.remove('active'));
-  el.classList.add('active');
-  const items = getUserAccessItems();
-  const filtered = sector === 'all' ? items : items.filter(x => x.report.sector === sector);
-  document.getElementById('allReportGrid').innerHTML = filtered.map(x => accessCard(x)).join('');
+function filterReportTab(sector) {
+  const tabs = [...document.querySelectorAll('#reportTabs button')];
+  activeSectorTab = tabs.some(t => t.dataset.sector === sector) ? sector : 'all';
+  tabs.forEach(t => t.setAttribute('aria-pressed', String(t.dataset.sector === activeSectorTab)));
+  document.getElementById('reportSectorSelect').value = activeSectorTab;
+  const search = document.getElementById('reportSearch').value;
+  const query = normalizeReportSearch(search).trim();
+  const filtered = getUserAccessItems().filter(x =>
+    (activeSectorTab === 'all' || x.report.sector === activeSectorTab) &&
+    normalizeReportSearch(`${x.report.title || ''} ${x.report.desc || ''} ${x.page?.title || ''}`).includes(query));
+  document.getElementById('reportSearchClear').hidden = !search;
+  document.getElementById('reportResultsTitle').textContent = activeSectorTab === 'all' ? 'Todos os relatórios' : sectorLabel(activeSectorTab);
+  document.getElementById('reportResultsCount').textContent = `${filtered.length} relatório${filtered.length === 1 ? '' : 's'}`;
+  document.getElementById('reportEmpty').hidden = filtered.length !== 0;
+  const grid = document.getElementById('allReportGrid');
+  grid.innerHTML = filtered.map(x => accessCard(x)).join('');
+}
+function clearReportSearch() {
+  document.getElementById('reportSearch').value = '';
+  filterReportTab(activeSectorTab);
+  document.getElementById('reportSearch').focus();
+}
+function resetReportFilters() {
+  document.getElementById('reportSearch').value = '';
+  filterReportTab('all');
 }
 
 function accessCard(item) {

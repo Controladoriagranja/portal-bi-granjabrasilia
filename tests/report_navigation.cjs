@@ -1,0 +1,62 @@
+// Real filtering functions, minimal DOM fixtures, no API or network access.
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const html = fs.readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8');
+for (const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(match[1]);
+class Element {
+  constructor() { this.children=[]; this.dataset={}; this.value=''; this.hidden=false; this.attrs={}; }
+  replaceChildren() { this.children=[]; }
+  append(el) { this.children.push(el); }
+  add(el) { this.append(el); }
+  addEventListener(name, fn) { this[name]=fn; }
+  setAttribute(key, value) { this.attrs[key]=value; }
+  focus() { this.focused=true; }
+}
+const elements = Object.fromEntries(['reportTabs','reportSectorSelect','reportSearch','reportSearchClear','reportResultsTitle','reportResultsCount','reportEmpty','allReportGrid'].map(id=>[id,new Element()]));
+const context=vm.createContext({
+  document:{getElementById:id=>elements[id],createElement:()=>new Element(),querySelectorAll:()=>elements.reportTabs.children},
+  Option:function(text,value){this.text=text;this.value=value;},
+});
+let source=html.slice(html.indexOf('function getUserReports()'),html.indexOf('function canOpenReportPage'));
+source+=html.slice(html.indexOf("let activeSectorTab = 'all';"),html.indexOf('\nfunction accessCard(item)'));
+vm.runInContext(`
+ let currentUser={role:'admin'};
+ let SECTORS=['b','a','private'];
+ const db={reports:[
+  {id:1,title:'Produ\u00e7\u00e3o',desc:'Ra\u00e7\u00e3o e aves',sector:'a'},
+  {id:2,title:'Custos',desc:'Produ\u00e7\u00e3o mensal',sector:'b'},
+  {id:3,title:'Confidencial',desc:'Privado',sector:'private'}]};
+ function isUserManagementOnly(){return false;}
+ function reportRoleAllowed(){return true;}
+ function canAccessGeneralView(u){return u.role==='admin';}
+ function sectorLabel(s){return s;}
+ function accessCard(x){return '['+x.report.id+']';}
+ ${source}
+ renderReportTabs();`,context);
+let count=0;
+function check(actual,expected){assert.deepEqual(actual,expected);count++;}
+function run(code){return vm.runInContext(code,context);}
+check(elements.allReportGrid.innerHTML,'[1][2][3]');
+check(elements.reportTabs.children.map(b=>b.dataset.sector),['all','b','a','private']);
+elements.reportTabs.children[2].click();
+check(elements.allReportGrid.innerHTML,'[1]');
+check(elements.reportTabs.children.filter(b=>b.attrs['aria-pressed']==='true').length,1);
+elements.reportSearch.value='PRODUCAO';run("filterReportTab('all')");
+check(elements.allReportGrid.innerHTML,'[1][2]');
+run("filterReportTab('b')");check(elements.allReportGrid.innerHTML,'[2]');
+elements.reportSearch.value='RACAO';run("filterReportTab('all')");check(elements.allReportGrid.innerHTML,'[1]');
+elements.reportSearch.value='not found';run("filterReportTab('a')");check(elements.reportEmpty.hidden,false);
+run('resetReportFilters()');check(elements.allReportGrid.innerHTML,'[1][2][3]');
+run("currentUser={role:'sector',sectors:['a']};renderReportTabs()");
+check(elements.allReportGrid.innerHTML,'[1]');check(elements.reportTabs.children.map(b=>b.dataset.sector),['all','a']);
+run("filterReportTab('private')");check(elements.allReportGrid.innerHTML,'[1]');
+elements.reportSearch.value='Confidencial';run("filterReportTab('all')");check(elements.allReportGrid.innerHTML,'');
+run('clearReportSearch()');check(elements.reportSearch.focused,true);
+run("currentUser={role:'sector',reportAccessMode:'specific',reportIds:[2]};renderReportTabs()");check(elements.allReportGrid.innerHTML,'[2]');
+run("currentUser={role:'director'};renderReportTabs()");check(elements.allReportGrid.innerHTML,'[1][2][3]');
+run("SECTORS.unshift('new');db.reports.push({id:4,title:'Novo',desc:'',sector:'new'});renderReportTabs()");
+check(elements.reportTabs.children[1].dataset.sector,'new');
+run("db.reports[0].sector='new';renderReportTabs();filterReportTab('new')");check(elements.allReportGrid.innerHTML,'[1][4]');
+check(elements.reportTabs.children.some(b=>b.dataset.sector==='a'),false);
+console.log(`${count} checks passed; all inline scripts parsed. DOM and permission fixtures simulated.`);
