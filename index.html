@@ -3774,6 +3774,8 @@
 </style>
 
 <style>
+  /* Atendimento temporarily hidden; keep its screens and logic for reactivation. */
+  #screen-portal [data-portal-atendimento] { display:none!important; }
   .main > .content:has(> #view-reports.active) { padding:16px 20px; }
   #view-reports { min-width:0; padding:0!important; }
   #view-reports .reports-toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
@@ -3930,11 +3932,11 @@
       <span class="nav-icon">⚡</span> Central de Atualizações
     </div>
 
-    <div class="sidebar-section sidebar-group-gap">ATENDIMENTO</div>
-    <div class="nav-item" id="nav-tickets" onclick="switchView('tickets', this)">
+    <div class="sidebar-section sidebar-group-gap" data-portal-atendimento>ATENDIMENTO</div>
+    <div class="nav-item" id="nav-tickets" data-portal-atendimento onclick="switchView('tickets', this)">
       <span class="nav-icon">🎫</span> Chamados
     </div>
-    <div class="nav-item" id="nav-ticketadmin" style="display:none" onclick="switchView('ticketadmin', this)">
+    <div class="nav-item" id="nav-ticketadmin" data-portal-atendimento style="display:none" onclick="switchView('ticketadmin', this)">
       <span class="nav-icon">📋</span> Painel de Chamados
     </div>
 
