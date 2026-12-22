@@ -75,8 +75,8 @@ def main():
         for width, height in ((1920,1080),(1366,768),(768,1024),(390,844),(360,800)):
             driver.set_window_size(width,height)
             check("document.documentElement.scrollWidth<=innerWidth")
-            check("document.querySelector('#reportTabs').scrollWidth<=document.querySelector('#reportTabs').clientWidth")
-            check("innerWidth<768 ? getComputedStyle(document.querySelector('#reportSectorToggle')).display!=='none' : getComputedStyle(document.querySelector('#reportTabs')).flexWrap==='wrap'")
+            check("innerWidth<768 || getComputedStyle(document.querySelector('#reportTabs')).overflowX==='auto'")
+            check("innerWidth<768 ? getComputedStyle(document.querySelector('#reportSectorToggle')).display!=='none' : getComputedStyle(document.querySelector('#reportTabs')).flexWrap==='nowrap'")
         driver.execute_cdp_cmd('Emulation.setEmulatedMedia', {'features':[{'name':'prefers-reduced-motion','value':'reduce'}]})
         check("getComputedStyle(document.querySelector('#allReportGrid .report-card')).animationName==='none'")
         # Theme-variable compatibility, without changing the portal theme system.

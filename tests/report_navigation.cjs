@@ -77,3 +77,21 @@ check(elements.reportTabs.children[1]['--chip-ink'],undefined);
 assert(html.includes('class="nav-item sidebar-install" data-pwa-install'));
 assert(!html.includes('<button type="button" class="pwa-install-button" data-pwa-install hidden>Instalar aplicativo</button>\n      <div class="topbar-actions"'));
 console.log(`${count} checks passed; all inline scripts parsed. DOM and permission fixtures simulated.`);
+
+// Desktop carousel geometry and reduced-motion behavior, without a browser.
+const carouselTabs={scrollWidth:1800,clientWidth:900,scrollLeft:0,scrollBy(args){this.lastScroll=args;}};
+const prev={},next={};let desktop=true,reduced=false;
+const carousel=vm.createContext({
+  document:{getElementById:id=>({reportTabs:carouselTabs,reportSectorPrev:prev,reportSectorNext:next})[id]},
+  window:{matchMedia:query=>({matches:query.includes('min-width')?desktop:reduced})}
+});
+vm.runInContext(html.slice(html.indexOf('function updateReportSectorArrows()'),html.indexOf('function setupReportSectorCarousel()')),carousel);
+const update=()=>vm.runInContext('updateReportSectorArrows()',carousel);
+update();check(prev.hidden,true);check(next.hidden,false);
+carouselTabs.scrollLeft=400;update();check(prev.hidden,false);check(next.hidden,false);
+carouselTabs.scrollLeft=900;update();check(prev.hidden,false);check(next.hidden,true);
+carouselTabs.scrollWidth=900;carouselTabs.scrollLeft=0;update();check(prev.hidden,true);check(next.hidden,true);
+carouselTabs.scrollWidth=1800;desktop=false;update();check(prev.hidden,true);check(next.hidden,true);
+desktop=true;vm.runInContext('scrollReportSectors(1)',carousel);check(carouselTabs.lastScroll.left,675);check(carouselTabs.lastScroll.behavior,'smooth');
+reduced=true;vm.runInContext('scrollReportSectors(-1)',carousel);check(carouselTabs.lastScroll.left,-675);check(carouselTabs.lastScroll.behavior,'instant');
+console.log('14 carousel checks passed (simulated dimensions).');

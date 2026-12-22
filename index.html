@@ -3798,6 +3798,15 @@
   #view-reports button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
   #view-reports #reportSectorToggle { display:none; width:100%; min-height:44px; padding:10px 12px; text-align:left; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); font:inherit; font-size:14px; }
   #view-reports #reportSectorToggle::after { content:'\2304'; float:right; }
+  #view-reports .report-sector-carousel { display:flex; align-items:center; gap:6px; min-width:0; }
+  #view-reports .report-sector-arrow { display:inline-flex; align-items:center; justify-content:center; flex:0 0 34px; width:34px; height:38px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); font-size:25px; line-height:1; }
+  #view-reports .report-sector-arrow:hover { background:var(--surface2); }
+  #view-reports .report-sector-arrow[hidden] { display:none; }
+  @media (min-width:768px) {
+    #view-reports #reportTabs { flex:1; min-width:0; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding:3px; }
+    #view-reports #reportTabs::-webkit-scrollbar { display:none; }
+    #view-reports .report-sector-chip { flex:0 0 auto; white-space:nowrap; }
+  }
   .main:has(#view-reports.active) > #portalTopbar { display:none; }
   .sidebar .sidebar-install { background:transparent; border:0; text-align:left; font:inherit; flex-shrink:0; }
   .mobile-install { display:none; }
@@ -3809,6 +3818,8 @@
   #view-reports #allReportGrid > .report-card { animation:report-filter-in 180ms ease-out; }
   @keyframes report-filter-in { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
   @media (max-width:767px) {
+    #view-reports .report-sector-carousel { display:block; }
+    #view-reports .report-sector-arrow { display:none; }
     .main > .content:has(> #view-reports.active) { padding:12px; }
     #view-reports .reports-toolbar { gap:12px; margin-bottom:16px; }
     #view-reports .reports-search { width:100%; }
@@ -4013,7 +4024,11 @@
         </div>
         <div class="reports-filters">
           <div class="reports-filter-label" id="reportSectorLabel">Filtrar por setor</div>
-          <div id="reportTabs" role="group" aria-labelledby="reportSectorLabel"></div>
+          <div class="report-sector-carousel">
+            <button type="button" id="reportSectorPrev" class="report-sector-arrow" aria-label="Ver setores anteriores" aria-controls="reportTabs" onclick="scrollReportSectors(-1)" hidden>&#8249;</button>
+            <div id="reportTabs" role="group" aria-labelledby="reportSectorLabel"></div>
+            <button type="button" id="reportSectorNext" class="report-sector-arrow" aria-label="Ver próximos setores" aria-controls="reportTabs" onclick="scrollReportSectors(1)" hidden>&#8250;</button>
+          </div>
           <button id="reportSectorToggle" type="button" aria-expanded="false" aria-controls="reportTabs" onclick="toggleReportSectorPicker()">Todos os setores</button>
         </div>
         <div class="reports-results"><h3 id="reportResultsTitle">Todos os relatórios</h3><span id="reportResultsCount" role="status" aria-live="polite"></span></div>
@@ -6019,6 +6034,41 @@ let selectedReportSectors = new Set();
 function normalizeReportSearch(value) {
   return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
 }
+function updateReportSectorArrows() {
+  const tabs = document.getElementById('reportTabs');
+  const prev = document.getElementById('reportSectorPrev');
+  const next = document.getElementById('reportSectorNext');
+  if (!tabs || !prev || !next) return;
+  const desktop = window.matchMedia('(min-width:768px)').matches;
+  const max = tabs.scrollWidth - tabs.clientWidth;
+  prev.hidden = !desktop || tabs.scrollLeft <= 1;
+  next.hidden = !desktop || max <= 1 || tabs.scrollLeft >= max - 1;
+}
+function scrollReportSectors(direction) {
+  const tabs = document.getElementById('reportTabs');
+  tabs.scrollBy({left:direction * Math.max(160, tabs.clientWidth * .75),
+    behavior:window.matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth'});
+}
+function setupReportSectorCarousel() {
+  const tabs = document.getElementById('reportTabs');
+  if (!document.getElementById('reportSectorNext')) return;
+  if (!tabs.dataset.carouselReady) {
+    tabs.dataset.carouselReady = 'true';
+    tabs.addEventListener('scroll', updateReportSectorArrows, {passive:true});
+    window.addEventListener('resize', updateReportSectorArrows, {passive:true});
+    tabs.addEventListener('focusin', event => {
+      if (!window.matchMedia('(min-width:768px)').matches) return;
+      const chip = event.target.closest('.report-sector-chip');
+      if (!chip) return;
+      const area = tabs.getBoundingClientRect(), item = chip.getBoundingClientRect();
+      if (item.left < area.left) tabs.scrollBy({left:item.left - area.left - 3, behavior:'instant'});
+      else if (item.right > area.right) tabs.scrollBy({left:item.right - area.right + 3, behavior:'instant'});
+    });
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(updateReportSectorArrows).observe(tabs);
+    document.fonts?.ready.then(updateReportSectorArrows);
+  }
+  requestAnimationFrame(updateReportSectorArrows);
+}
 function toggleReportSectorPicker() {
   const toggle = document.getElementById('reportSectorToggle');
   const expanded = toggle.getAttribute('aria-expanded') !== 'true';
@@ -6044,6 +6094,7 @@ function renderReportTabs() {
   selectedReportSectors.clear();
   document.getElementById('reportSearch').value = '';
   filterReportTab();
+  setupReportSectorCarousel();
 }
 function filterReportTab(sector) {
   const chips = [...document.querySelectorAll('#reportTabs .report-sector-chip')];
