@@ -1,40 +1,19 @@
-const vm = require('node:vm');
-const fs = require('node:fs');
-const path = require('node:path');
-const assert = require('node:assert/strict');
-const source = fs.readFileSync(path.join(__dirname, '../integrations/frigorifico/frontend/assets/js/alcance-scrollbar.js'), 'utf8');
-const nodes = {}, frames = [], mutations = [], resizes = [];
-function element() {
-  return {style:{},children:[],events:{},attrs:{},scrollLeft:0,
-    append(e){this.children.push(e);if(e.id)nodes[e.id]=e;},
-    setAttribute(k,v){this.attrs[k]=v;},addEventListener(k,v){this.events[k]=v;},
-    get clientWidth(){return parseFloat(this.style.width)||0;}};
-}
-let rect={left:20,top:250,bottom:1500};
-const table=element();
-Object.defineProperty(table,'clientWidth',{value:900,writable:true});
-Object.assign(table,{scrollWidth:2200,clientLeft:1,getBoundingClientRect:()=>rect,firstElementChild:element()});
-nodes.alcanceTabela=table;
-const win=element();win.innerHeight=800;
-const document={getElementById:k=>nodes[k],createElement:element,head:element(),body:element(),documentElement:{clientWidth:1000}};
-const sandbox={window:win,document,requestAnimationFrame:fn=>{frames.push(fn);return frames.length;},
-  ResizeObserver:class{constructor(fn){resizes.push(fn);}observe(){}disconnect(){}},
-  MutationObserver:class{constructor(fn){mutations.push(fn);}observe(){}}};
+const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const source=fs.readFileSync(path.join(__dirname,'../integrations/frigorifico/frontend/assets/js/alcance-scrollbar.js'),'utf8');
+let top=300;const frames=[],observers=[],events={};
+const card={paddingBottom:'12px',borderBottomWidth:'1px'},shell={paddingBottom:'16px',marginBottom:'0px'};
+const table={dataset:{},style:{},scrollLeft:350,getBoundingClientRect:()=>({top}),closest:s=>s==='.app-shell'?shell:card};
+const win={innerHeight:900,addEventListener:(k,fn)=>events[k]=fn};
+const sandbox={document:{getElementById:id=>id==='alcanceTabela'?table:null,querySelector:()=>({})},window:win,
+getComputedStyle:el=>el,requestAnimationFrame:fn=>{frames.push(fn);return frames.length;},ResizeObserver:class{constructor(fn){observers.push(fn);}observe(){}}};
 function flush(){while(frames.length)frames.shift()();}
 vm.runInNewContext(source,sandbox);flush();
 let count=0;function check(a,b){assert.equal(a,b);count++;}
-const bar=nodes.alcanceBottomScroll;
-check(bar.hidden,false);check(bar.style.left,'21px');check(bar.style.width,'900px');
-check(bar.children[0].style.width,'2200px');
-bar.scrollLeft=420;bar.events.scroll();check(table.scrollLeft,420);
-table.scrollLeft=880;table.events.scroll();check(bar.scrollLeft,880);
-rect.bottom=760;win.events.scroll();flush();check(bar.hidden,true);
-rect.bottom=1500;rect.top=900;win.events.scroll();flush();check(bar.hidden,true);
-rect.top=250;table.scrollWidth=900;resizes[0]();flush();check(bar.hidden,true);
-table.scrollWidth=2600;mutations[0]();flush();check(bar.hidden,false);check(bar.children[0].style.width,'2600px');
-table.clientWidth=340;rect.left=12;resizes[0]();flush();check(bar.style.width,'340px');
-check(bar.children[0].style.width,'2600px');
-win.visualViewport={height:500,offsetTop:0};win.events.resize();flush();check(bar.style.bottom,'300px');
-check(bar.attrs['aria-controls'],'alcanceTabela');
-vm.runInNewContext(source,sandbox);check(document.body.children.length,1);
-console.log(`${count} checks passed: scroll sync, viewport position, resize, updates, no overflow, idempotence (DOM simulated).`);
+check(table.style.maxHeight,'569px');check(table.style.overflow,'auto');check(table.scrollLeft,350);
+win.innerHeight=700;events.resize();flush();check(table.style.maxHeight,'369px');
+top=180;observers[0]();flush();check(table.style.maxHeight,'489px');
+win.innerHeight=200;events.resize();flush();check(table.style.maxHeight,'80px');
+win.visualViewport={offsetTop:0,height:500};events.resize();flush();check(table.style.maxHeight,'289px');
+vm.runInNewContext(source,sandbox);check(observers.length,1);
+check(source.includes('createElement'),false);check(source.includes('alcanceBottomScroll'),false);
+console.log(`${count} checks passed: only native scrolling, viewport fit, resize, short screens, no horizontal reset (DOM simulated).`);
