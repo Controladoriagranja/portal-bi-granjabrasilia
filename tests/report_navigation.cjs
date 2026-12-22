@@ -5,15 +5,17 @@ const assert = require('node:assert/strict');
 const html = fs.readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8');
 for (const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(match[1]);
 class Element {
-  constructor() { this.children=[]; this.dataset={}; this.value=''; this.hidden=false; this.attrs={}; }
+  constructor() { this.children=[]; this.dataset={}; this.value=''; this.hidden=false; this.attrs={}; this.style={setProperty:(k,v)=>{this[k]=v;}}; this.classList={toggle:(k,v)=>{this[k]=v;}}; }
   replaceChildren() { this.children=[]; }
-  append(el) { this.children.push(el); }
+  append(...els) { this.children.push(...els); }
+  querySelector() { return this.children[0]; }
+  getAttribute(k) { return this.attrs[k]; }
   add(el) { this.append(el); }
   addEventListener(name, fn) { this[name]=fn; }
   setAttribute(key, value) { this.attrs[key]=value; }
   focus() { this.focused=true; }
 }
-const elements = Object.fromEntries(['reportTabs','reportSectorSelect','reportSearch','reportSearchClear','reportResultsTitle','reportResultsCount','reportEmpty','allReportGrid'].map(id=>[id,new Element()]));
+const elements = Object.fromEntries(['reportTabs','reportSectorToggle','reportSearch','reportSearchClear','reportResultsTitle','reportResultsCount','reportEmpty','allReportGrid'].map(id=>[id,new Element()]));
 const context=vm.createContext({
   document:{getElementById:id=>elements[id],createElement:()=>new Element(),querySelectorAll:()=>elements.reportTabs.children},
   Option:function(text,value){this.text=text;this.value=value;},
@@ -31,6 +33,7 @@ vm.runInContext(`
  function reportRoleAllowed(){return true;}
  function canAccessGeneralView(u){return u.role==='admin';}
  function sectorLabel(s){return s;}
+ function sectorColor(s){return s==='a'?'#34d399':'#78152b';}
  function accessCard(x){return '['+x.report.id+']';}
  ${source}
  renderReportTabs();`,context);
@@ -39,9 +42,9 @@ function check(actual,expected){assert.deepEqual(actual,expected);count++;}
 function run(code){return vm.runInContext(code,context);}
 check(elements.allReportGrid.innerHTML,'[1][2][3]');
 check(elements.reportTabs.children.map(b=>b.dataset.sector),['all','b','a','private']);
-elements.reportTabs.children[2].click();
+elements.reportTabs.children[2].children[0].change();
 check(elements.allReportGrid.innerHTML,'[1]');
-check(elements.reportTabs.children.filter(b=>b.attrs['aria-pressed']==='true').length,1);
+check(elements.reportTabs.children.filter(b=>b.children[0].checked).length,1);
 elements.reportSearch.value='PRODUCAO';run("filterReportTab('all')");
 check(elements.allReportGrid.innerHTML,'[1][2]');
 run("filterReportTab('b')");check(elements.allReportGrid.innerHTML,'[2]');
@@ -59,4 +62,18 @@ run("SECTORS.unshift('new');db.reports.push({id:4,title:'Novo',desc:'',sector:'n
 check(elements.reportTabs.children[1].dataset.sector,'new');
 run("db.reports[0].sector='new';renderReportTabs();filterReportTab('new')");check(elements.allReportGrid.innerHTML,'[1][4]');
 check(elements.reportTabs.children.some(b=>b.dataset.sector==='a'),false);
+run("renderReportTabs();filterReportTab('new');filterReportTab('b')");
+check(elements.allReportGrid.innerHTML,'[1][2][4]');
+check(elements.reportTabs.children.filter(b=>b.children[0].checked).length,2);
+run("filterReportTab('private')");
+check(run('selectedReportSectors.size'),0);
+check(elements.reportTabs.children[0].children[0].checked,true);
+check(elements.allReportGrid.innerHTML,'[1][2][3][4]');
+run("filterReportTab('new');filterReportTab('new')");check(run('selectedReportSectors.size'),0);
+run("toggleReportSectorPicker()");check(elements.reportSectorToggle.attrs['aria-expanded'],'true');
+run("toggleReportSectorPicker()");check(elements.reportSectorToggle.attrs['aria-expanded'],'false');
+check(elements.reportTabs.children[1]['--chip-color'],'#78152b');
+check(elements.reportTabs.children[1]['--chip-ink'],'#ffffff');
+assert(html.includes('class="nav-item sidebar-install" data-pwa-install'));
+assert(!html.includes('<button type="button" class="pwa-install-button" data-pwa-install hidden>Instalar aplicativo</button>\n      <div class="topbar-actions"'));
 console.log(`${count} checks passed; all inline scripts parsed. DOM and permission fixtures simulated.`);

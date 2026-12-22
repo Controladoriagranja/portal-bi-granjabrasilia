@@ -3787,13 +3787,17 @@
   #view-reports .reports-filter-label { text-transform:uppercase; letter-spacing:.08em; font-size:10px; font-weight:600; color:var(--text-muted); margin-bottom:10px; }
   #view-reports .reports-filters { padding-bottom:18px; border-bottom:1px solid var(--border); margin-bottom:18px; }
   #view-reports #reportTabs { display:flex; flex-wrap:wrap; align-items:center; gap:8px; overflow:visible; margin:0; padding:0; border:0; }
-  #view-reports #reportTabs button { display:inline-flex; align-items:center; justify-content:center; gap:6px; max-width:100%; min-height:36px; padding:7px 12px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); font-size:12px; line-height:1.4; overflow-wrap:anywhere; transition:background-color 180ms ease,border-color 180ms ease,color 180ms ease; }
-  #view-reports #reportTabs button::before { content:'\2713'; visibility:hidden; width:12px; flex-shrink:0; }
-  #view-reports #reportTabs button:hover { background:var(--surface2); border-color:var(--text-muted); }
-  #view-reports #reportTabs button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
-  #view-reports #reportTabs button[aria-pressed="true"]::before { visibility:visible; }
-  #view-reports button:focus-visible, #view-reports select:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
-  #view-reports #reportSectorSelect { display:none; width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--surface)!important; color:var(--text)!important; font:inherit; font-size:14px; }
+  #view-reports .report-sector-chip { display:inline-flex; align-items:center; gap:7px; max-width:100%; min-height:38px; padding:8px 12px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); cursor:pointer; font-size:12px; overflow-wrap:anywhere; transition:background-color 180ms ease,border-color 180ms ease,color 180ms ease; }
+  #view-reports .report-sector-chip input { appearance:auto; width:15px; height:15px; flex-shrink:0; margin:0; accent-color:var(--chip-color,var(--accent)); cursor:pointer; }
+  #view-reports .report-sector-chip:hover { border-color:var(--chip-color,var(--accent)); }
+  #view-reports .report-sector-chip.selected { background:var(--chip-color,var(--accent)); border-color:var(--chip-color,var(--accent)); color:var(--chip-ink,#fff); }
+  #view-reports .report-sector-chip:focus-within { outline:2px solid var(--chip-color,var(--accent)); outline-offset:3px; }
+  #view-reports button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  #view-reports #reportSectorToggle { display:none; width:100%; min-height:44px; padding:10px 12px; text-align:left; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); font:inherit; font-size:14px; }
+  #view-reports #reportSectorToggle::after { content:'\2304'; float:right; }
+  .main:has(#view-reports.active) > #portalTopbar { display:none; }
+  .sidebar .sidebar-install { background:transparent; border:0; text-align:left; font:inherit; flex-shrink:0; }
+  .mobile-install { display:none; }
   #view-reports .reports-results { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
   #view-reports .reports-results h3 { font-size:14px; font-weight:600; margin:0; }
   #view-reports #reportResultsCount { font-size:12px; color:var(--text-muted); }
@@ -3805,11 +3809,14 @@
     #view-reports .reports-toolbar { gap:12px; margin-bottom:16px; }
     #view-reports .reports-search { width:100%; }
     #view-reports #reportTabs { display:none; }
-    #view-reports #reportSectorSelect { display:block; }
+    #view-reports #reportSectorToggle { display:block; }
+    #view-reports #reportTabs.expanded { display:flex; margin-top:10px; }
+    #view-reports .report-sector-chip { min-height:44px; }
+    .mobile-install:not([hidden]) { display:block; margin-bottom:16px; }
     #view-reports .reports-filters { padding-bottom:14px; margin-bottom:14px; }
   }
   @media (prefers-reduced-motion:reduce) {
-    #view-reports #reportTabs button { transition:none; }
+    #view-reports .report-sector-chip { transition:none; }
     #view-reports #allReportGrid > .report-card { animation:none; }
   }
 </style>
@@ -3948,6 +3955,8 @@
       <span class="nav-icon">🔑</span> Trocar Senha
     </div>
 
+    <button type="button" class="nav-item sidebar-install" data-pwa-install hidden><span class="nav-icon" aria-hidden="true">&#8681;</span> Instalar aplicativo</button>
+
     <div class="sidebar-footer">
       <div class="user-pill" id="userPill">
         <div class="user-avatar" id="userAvatarSidebar">?</div>
@@ -3962,12 +3971,11 @@
 
   <!-- MAIN -->
   <main class="main">
-    <div class="topbar">
+    <div class="topbar" id="portalTopbar">
       <div>
         <div class="topbar-title" id="topbarTitle">Relatórios</div>
         <div class="topbar-sub" id="topbarSub">Todos os relatórios disponíveis para você</div>
       </div>
-      <button type="button" class="pwa-install-button" data-pwa-install hidden>Instalar aplicativo</button>
       <div class="topbar-actions" id="topbarActions"></div>
     </div>
 
@@ -3997,12 +4005,12 @@
       <div class="view active" id="view-reports">
         <div class="reports-toolbar">
           <div><h2>Relatórios</h2><p>Todos os relatórios disponíveis para você</p></div>
-          <div class="reports-search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" style="flex-shrink:0"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="reportSearch" type="search" placeholder="Buscar relatório..." aria-label="Buscar relatório" oninput="filterReportTab(activeSectorTab)"><button type="button" aria-label="Limpar pesquisa" onclick="clearReportSearch()" hidden id="reportSearchClear">&times;</button></div>
+          <div class="reports-search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" style="flex-shrink:0"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="reportSearch" type="search" placeholder="Buscar relatório..." aria-label="Buscar relatório" oninput="filterReportTab()"><button type="button" aria-label="Limpar pesquisa" onclick="clearReportSearch()" hidden id="reportSearchClear">&times;</button></div>
         </div>
         <div class="reports-filters">
           <div class="reports-filter-label" id="reportSectorLabel">Filtrar por setor</div>
           <div id="reportTabs" role="group" aria-labelledby="reportSectorLabel"></div>
-          <select id="reportSectorSelect" aria-label="Filtrar por setor" onchange="filterReportTab(this.value)"></select>
+          <button id="reportSectorToggle" type="button" aria-expanded="false" aria-controls="reportTabs" onclick="toggleReportSectorPicker()">Todos os setores</button>
         </div>
         <div class="reports-results"><h3 id="reportResultsTitle">Todos os relatórios</h3><span id="reportResultsCount" role="status" aria-live="polite"></span></div>
         <div id="reportEmpty" hidden><p>Nenhum relatório encontrado para estes filtros.</p><button type="button" onclick="resetReportFilters()">Limpar filtros</button></div>
@@ -4792,6 +4800,7 @@
 
       <!-- VIEW: TROCAR SENHA -->
       <div class="view" id="view-changepass">
+        <button type="button" class="pwa-install-button mobile-install" data-pwa-install hidden>Instalar aplicativo</button>
         <div class="form-panel" style="max-width:440px">
           <div class="form-title">🔑 Trocar Senha</div>
           <p style="font-size:13px;color:var(--text-muted);margin-bottom:20px;line-height:1.6">
@@ -6002,49 +6011,75 @@ function renderDashboard() {
 // REPORTS VIEW
 // ═══════════════════════════════════════
 let activeSectorTab = 'all';
+let selectedReportSectors = new Set();
 function normalizeReportSearch(value) {
   return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
 }
+function toggleReportSectorPicker() {
+  const toggle = document.getElementById('reportSectorToggle');
+  const expanded = toggle.getAttribute('aria-expanded') !== 'true';
+  toggle.setAttribute('aria-expanded', String(expanded));
+  document.getElementById('reportTabs').classList.toggle('expanded', expanded);
+}
 function renderReportTabs() {
-  const items = getUserAccessItems();
-  const available = new Set(items.map(x => x.report.sector).filter(Boolean));
+  const available = new Set(getUserAccessItems().map(x => x.report.sector).filter(Boolean));
   const sectors = [...new Set([...SECTORS, ...available])].filter(s => available.has(s));
   const tabs = document.getElementById('reportTabs');
-  const select = document.getElementById('reportSectorSelect');
-  tabs.replaceChildren(); select.replaceChildren();
+  tabs.replaceChildren();
   for (const code of ['all', ...sectors]) {
-    const label = code === 'all' ? 'Todos' : sectorLabel(code);
-    const button = document.createElement('button');
-    button.type = 'button'; button.dataset.sector = code;
-    button.textContent = label;
-    button.addEventListener('click', () => filterReportTab(code));
-    tabs.append(button);
-    select.add(new Option(label, code));
+    const label = document.createElement('label');
+    label.className = 'report-sector-chip';
+    label.dataset.sector = code;
+    const color = code === 'all' ? null : sectorColor(code);
+    if (/^#[0-9a-f]{6}$/i.test(color || '')) {
+      label.style.setProperty('--chip-color', color);
+      const rgb = color.slice(1).match(/../g).map(v => parseInt(v, 16)/255).map(v => v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4);
+      label.style.setProperty('--chip-ink', rgb[0]*.2126 + rgb[1]*.7152 + rgb[2]*.0722 > .179 ? '#000000' : '#ffffff');
+    }
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox'; checkbox.value = code;
+    checkbox.addEventListener('change', () => filterReportTab(code));
+    const text = document.createElement('span');
+    text.textContent = code === 'all' ? 'Todos' : sectorLabel(code);
+    label.append(checkbox, text); tabs.append(label);
   }
-  activeSectorTab = 'all';
+  selectedReportSectors.clear();
   document.getElementById('reportSearch').value = '';
-  filterReportTab('all');
+  filterReportTab();
 }
 function filterReportTab(sector) {
-  const tabs = [...document.querySelectorAll('#reportTabs button')];
-  activeSectorTab = tabs.some(t => t.dataset.sector === sector) ? sector : 'all';
-  tabs.forEach(t => t.setAttribute('aria-pressed', String(t.dataset.sector === activeSectorTab)));
-  document.getElementById('reportSectorSelect').value = activeSectorTab;
+  const chips = [...document.querySelectorAll('#reportTabs .report-sector-chip')];
+  const available = chips.map(t => t.dataset.sector).filter(s => s !== 'all');
+  if (sector === 'all') selectedReportSectors.clear();
+  else if (available.includes(sector)) {
+    if (selectedReportSectors.has(sector)) selectedReportSectors.delete(sector);
+    else selectedReportSectors.add(sector);
+  }
+  selectedReportSectors = new Set([...selectedReportSectors].filter(s => available.includes(s)));
+  if (available.length && selectedReportSectors.size === available.length) selectedReportSectors.clear();
+  const all = selectedReportSectors.size === 0;
+  activeSectorTab = all ? 'all' : [...selectedReportSectors][0];
+  chips.forEach(chip => {
+    const checked = chip.dataset.sector === 'all' ? all : selectedReportSectors.has(chip.dataset.sector);
+    chip.querySelector('input').checked = checked;
+    chip.classList.toggle('selected', checked);
+  });
   const search = document.getElementById('reportSearch').value;
   const query = normalizeReportSearch(search).trim();
   const filtered = getUserAccessItems().filter(x =>
-    (activeSectorTab === 'all' || x.report.sector === activeSectorTab) &&
+    (all || selectedReportSectors.has(x.report.sector)) &&
     normalizeReportSearch(`${x.report.title || ''} ${x.report.desc || ''} ${x.page?.title || ''}`).includes(query));
   document.getElementById('reportSearchClear').hidden = !search;
-  document.getElementById('reportResultsTitle').textContent = activeSectorTab === 'all' ? 'Todos os relatórios' : sectorLabel(activeSectorTab);
-  document.getElementById('reportResultsCount').textContent = `${filtered.length} relatório${filtered.length === 1 ? '' : 's'}`;
+  const title = all ? 'Todos os relat\u00f3rios' : [...selectedReportSectors].map(sectorLabel).join(' + ');
+  document.getElementById('reportResultsTitle').textContent = title;
+  document.getElementById('reportSectorToggle').textContent = all ? 'Todos os setores' : `${selectedReportSectors.size} setor${selectedReportSectors.size === 1 ? '' : 'es'} selecionado${selectedReportSectors.size === 1 ? '' : 's'}`;
+  document.getElementById('reportResultsCount').textContent = `${filtered.length} relat\u00f3rio${filtered.length === 1 ? '' : 's'}`;
   document.getElementById('reportEmpty').hidden = filtered.length !== 0;
-  const grid = document.getElementById('allReportGrid');
-  grid.innerHTML = filtered.map(x => accessCard(x)).join('');
+  document.getElementById('allReportGrid').innerHTML = filtered.map(x => accessCard(x)).join('');
 }
 function clearReportSearch() {
   document.getElementById('reportSearch').value = '';
-  filterReportTab(activeSectorTab);
+  filterReportTab();
   document.getElementById('reportSearch').focus();
 }
 function resetReportFilters() {

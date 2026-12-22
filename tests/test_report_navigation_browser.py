@@ -38,6 +38,7 @@ def main():
           function isUserManagementOnly(){return false;}
           function reportRoleAllowed(r,u){return true;}
           function canAccessGeneralView(u){return u.role==='admin';}
+          function sectorColor(){return '#34d399';}
           function sectorLabel(s){return s==='first'?'F\u00e1brica de Farinha e \u00d3leo':s;}
           function sectorTagStyle(){return '';}
           window.opened=[];function openReport(id){opened.push(id);}
@@ -52,35 +53,35 @@ def main():
             assert driver.execute_script('return ' + js), js
             checks += 1
         check("document.querySelectorAll('#allReportGrid .report-card').length===3")
-        check("[...document.querySelectorAll('#reportTabs button')].map(b=>b.dataset.sector).join(',')==='all,second,first,hidden'")
+        check("[...document.querySelectorAll('#reportTabs .report-sector-chip')].map(b=>b.dataset.sector).join(',')==='all,second,first,hidden'")
         driver.execute_script("document.getElementById('reportSearch').value='PRODUCAO';filterReportTab('first');")
         check("document.querySelectorAll('#allReportGrid .report-card').length===1")
-        check("document.querySelectorAll('#reportTabs [aria-pressed=true]').length===1")
+        check("document.querySelectorAll('#reportTabs input:checked').length===1")
         driver.execute_script("document.querySelector('#allReportGrid .btn-open').click()")
         check("opened[0]===1")
-        driver.execute_script("document.getElementById('reportSearch').value='inexistente';filterReportTab('first');")
+        driver.execute_script("document.getElementById('reportSearch').value='inexistente';filterReportTab();")
         check("!document.getElementById('reportEmpty').hidden")
         driver.execute_script("resetReportFilters();currentUser={role:'sector',sectors:['first']};renderReportTabs();")
         check("document.querySelectorAll('#allReportGrid .report-card').length===1")
-        check("document.querySelectorAll('#reportTabs button').length===2")
+        check("document.querySelectorAll('#reportTabs .report-sector-chip').length===2")
         driver.execute_script("filterReportTab('hidden')")
         check("document.querySelectorAll('#allReportGrid .report-card').length===1")
         driver.execute_script("currentUser={role:'sector',reportAccessMode:'specific',reportIds:[2]};renderReportTabs();")
         check("document.querySelector('#allReportGrid .report-title').textContent==='Custos'")
         driver.execute_script("currentUser={role:'admin'};SECTORS.unshift('new');db.reports.push({id:4,title:'Novo',desc:'',sector:'new'});renderReportTabs();")
-        check("document.querySelectorAll('#reportTabs button')[1].dataset.sector==='new'")
+        check("document.querySelectorAll('#reportTabs .report-sector-chip')[1].dataset.sector==='new'")
         driver.execute_script("db.reports[0].sector='new';renderReportTabs();")
-        check("![...document.querySelectorAll('#reportTabs button')].some(b=>b.dataset.sector==='first')")
+        check("![...document.querySelectorAll('#reportTabs .report-sector-chip')].some(b=>b.dataset.sector==='first')")
         for width, height in ((1920,1080),(1366,768),(768,1024),(390,844),(360,800)):
             driver.set_window_size(width,height)
             check("document.documentElement.scrollWidth<=innerWidth")
             check("document.querySelector('#reportTabs').scrollWidth<=document.querySelector('#reportTabs').clientWidth")
-            check("innerWidth<768 ? getComputedStyle(document.querySelector('#reportSectorSelect')).display!=='none' : getComputedStyle(document.querySelector('#reportTabs')).flexWrap==='wrap'")
+            check("innerWidth<768 ? getComputedStyle(document.querySelector('#reportSectorToggle')).display!=='none' : getComputedStyle(document.querySelector('#reportTabs')).flexWrap==='wrap'")
         driver.execute_cdp_cmd('Emulation.setEmulatedMedia', {'features':[{'name':'prefers-reduced-motion','value':'reduce'}]})
         check("getComputedStyle(document.querySelector('#allReportGrid .report-card')).animationName==='none'")
         # Theme-variable compatibility, without changing the portal theme system.
         driver.execute_script("document.documentElement.style.setProperty('--surface','#161b22');document.documentElement.style.setProperty('--text','#e6edf3');")
-        check("getComputedStyle(document.querySelector('#reportSectorSelect')).color==='rgb(230, 237, 243)'")
+        check("getComputedStyle(document.querySelector('#reportSectorToggle')).color==='rgb(230, 237, 243)'")
         errors=[entry for entry in driver.get_log('browser') if 'javascript' in entry.get('source','') and entry['level']=='SEVERE']
         assert not errors, errors
         print(f'{checks} checks passed: local browser, simulated users; no production requests.')
