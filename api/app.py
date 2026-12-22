@@ -2901,6 +2901,8 @@ def _usuario_e_admin(usuario):
 user_preview.register_routes(app, engine, _usuario_autenticado, _auth_serializer, log)
 
 register_zootecnico_routes(app, engine, _usuario_autenticado, _usuario_e_admin)
+from planner_ai import register_routes as register_planner_ai_routes
+register_planner_ai_routes(app, _usuario_autenticado, _usuario_e_admin)
 user_management.register_routes(app, engine, _usuario_autenticado, carregar_portal_data_neon)
 
 

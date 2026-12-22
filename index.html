@@ -10529,7 +10529,7 @@ function switchView(viewId, navEl) {
   }
   if (viewId !== 'updates') stopUpdateMonitor();
   if (viewId === 'changepass') prepareChangePasswordView();
-  if (viewId === 'planner' && !document.getElementById('plannerFrame').getAttribute('src')) document.getElementById('plannerFrame').src='planejador/?v=1';
+  if (viewId === 'planner' && !document.getElementById('plannerFrame').getAttribute('src')) document.getElementById('plannerFrame').src='planejador/?v=2-ia';
   if (viewId === 'sectors') renderSectorsList();
   if (viewId === 'updates') startUpdateMonitor();
   if (viewId === 'tickets') renderTickets();
