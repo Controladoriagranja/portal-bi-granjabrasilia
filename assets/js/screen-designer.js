@@ -1,7 +1,7 @@
 "use strict";
 window.ScreenDesigner=(()=>{
  const labels={indicador:'Indicador',grafico:'Gráfico',tabela:'Tabela',filtro:'Filtro',botao:'Botão',anotacao:'Anotação'};
- let owner=null,blocks=[],references={},root,board,status,title,boardObserver;
+ let owner=null,blocks=[],references={},root,board,status,title,resizeMode=false,boardObserver;
  const key=()=> 'portal-screen-designer-v1:'+owner;
  const message=text=>status.textContent=text;
  function preview(type){if(type==='grafico')return '<div class="sd-bars"><i style="height:40%"></i><i style="height:75%"></i><i style="height:55%"></i><i style="height:95%"></i></div>';if(type==='indicador')return '<div class="sd-number">123.456</div>';if(type==='tabela')return '<table><tr><td>Data</td><td>Descrição</td><td>Valor</td></tr><tr><td>Exemplo</td><td>Exemplo</td><td>100</td></tr></table>';if(type==='filtro')return '<div class="sd-preview-filter">Todos ▾</div>';if(type==='botao')return '<span class="sd-preview-filter">Clique aqui</span>';return '';}
@@ -12,13 +12,14 @@ window.ScreenDesigner=(()=>{
  const notes=document.createElement('textarea');notes.className='sd-notes';notes.value=b.notes;notes.placeholder='Escreva o que deseja aqui…';notes.setAttribute('aria-label','Explicação do bloco');notes.oninput=()=>b.notes=notes.value;
  const sample=document.createElement('div');sample.className='sd-preview';sample.innerHTML=preview(b.type);el.append(handle,heading,notes,sample);board.append(el);
  function edgeAt(e){const r=el.getBoundingClientRect(),gap=9;return {left:e.clientX-r.left<gap,right:r.right-e.clientX<gap,top:e.clientY-r.top<gap,bottom:r.bottom-e.clientY<gap};}
- el.addEventListener('pointermove',e=>{if(el.classList.contains('sd-dragging'))return;const t=edgeAt(e);el.style.cursor=(t.top||t.bottom)&&(t.left||t.right)?((t.top&&t.left)||(t.bottom&&t.right)?'nwse-resize':'nesw-resize'):(t.left||t.right)?'ew-resize':(t.top||t.bottom)?'ns-resize':'grab';});
+ el.addEventListener('pointermove',e=>{if(el.classList.contains('sd-dragging'))return;const t=edgeAt(e);el.style.cursor=resizeMode?'nwse-resize':(t.top||t.bottom)&&(t.left||t.right)?((t.top&&t.left)||(t.bottom&&t.right)?'nwse-resize':'nesw-resize'):(t.left||t.right)?'ew-resize':(t.top||t.bottom)?'ns-resize':'grab';});
  el.onpointerdown=e=>{if(e.button!==0||e.target.closest('button'))return;
  board.querySelectorAll('.sd-selected').forEach(x=>x.classList.remove('sd-selected'));el.classList.add('sd-selected');
- const edge=edgeAt(e),resizing=Object.values(edge).some(Boolean);if(!resizing&&e.target.closest('input,textarea'))return;
+ const edge=edgeAt(e),resizing=resizeMode||Object.values(edge).some(Boolean);if(!resizing&&e.target.closest('input,textarea'))return;
  e.preventDefault();capture();const x=e.clientX,y=e.clientY,startX=b.x,startY=b.y,startW=b.w,startH=b.h;el.setPointerCapture(e.pointerId);el.classList.add('sd-dragging');
  el.onpointermove=m=>{const dx=m.clientX-x,dy=m.clientY-y,max=board.clientWidth;
- if(resizing){let left=startX,right=startX+startW,top=startY,bottom=startY+startH;
+ if(resizeMode){b.w=Math.max(Math.min(160,max),Math.min(max-startX,startW+dx));b.h=Math.max(120,startH+dy);}
+ else if(resizing){let left=startX,right=startX+startW,top=startY,bottom=startY+startH;
  if(edge.left)left=Math.max(0,Math.min(right-Math.min(160,max),startX+dx));
  if(edge.right)right=Math.min(max,Math.max(left+Math.min(160,max),startX+startW+dx));
  if(edge.top)top=Math.max(0,Math.min(bottom-120,startY+dy));
@@ -60,8 +61,8 @@ window.ScreenDesigner=(()=>{
   Promise.all([...doc.images].map(img=>img.decode().catch(()=>{}))).then(()=>{if(!popup.closed){popup.focus();popup.print();}});message('Escolha Salvar como PDF na janela de impressão.');
  }
 
- function open(user){if(user?.role!=='admin')return;const next=String(user.id||user.email);if(owner===next&&root?.children.length)return;owner=next;references={};root=document.getElementById('screenDesigner');root.innerHTML='<div class="sd-tools"><input id="sdName" aria-label="Nome da proposta" placeholder="Nome da sua tela"><button type="button" data-action="example">Carregar exemplo</button><button type="button" data-action="save" class="sd-primary">Salvar proposta</button><button type="button" data-action="pdf">Salvar em PDF</button><button type="button" data-action="download">Baixar arquivo</button></div><div class="sd-add" aria-label="Adicionar blocos"></div><p class="sd-status" role="status"></p><div class="sd-viewport"><div class="sd-board"></div></div>';
- board=root.querySelector('.sd-board');boardObserver?.disconnect();boardObserver=new ResizeObserver(fitBoard);boardObserver.observe(board.parentElement);status=root.querySelector('.sd-status');title=root.querySelector('#sdName');for(const [type,label] of Object.entries(labels)){const button=document.createElement('button');button.type='button';button.textContent='+ '+label;button.onclick=()=>add(type);root.querySelector('.sd-add').append(button);}
+ function open(user){if(user?.role!=='admin')return;const next=String(user.id||user.email);if(owner===next&&root?.children.length)return;owner=next;references={};root=document.getElementById('screenDesigner');root.innerHTML='<div class="sd-tools"><input id="sdName" aria-label="Nome da proposta" placeholder="Nome da sua tela"><button type="button" data-action="example">Carregar exemplo</button><button type="button" data-action="save" class="sd-primary">Salvar proposta</button><button type="button" data-action="pdf">Salvar em PDF</button><button type="button" data-action="download">Baixar arquivo</button></div><div class="sd-add" aria-label="Adicionar blocos"><button type="button" data-action="resize" aria-pressed="false">Redimensionar</button></div><p class="sd-status" role="status"></p><div class="sd-viewport"><div class="sd-board"></div></div>';
+ board=root.querySelector('.sd-board');resizeMode=false;const resizeButton=root.querySelector('[data-action="resize"]');resizeButton.onclick=()=>{resizeMode=!resizeMode;resizeButton.setAttribute('aria-pressed',String(resizeMode));board.classList.toggle('sd-resizing',resizeMode);message(resizeMode?'Arraste em qualquer ponto do bloco para aumentar ou diminuir. Desative Redimensionar para editar ou mover.':'Arraste o bloco para mover; clique nos textos para editar.');};boardObserver?.disconnect();boardObserver=new ResizeObserver(fitBoard);boardObserver.observe(board.parentElement);status=root.querySelector('.sd-status');title=root.querySelector('#sdName');for(const [type,label] of Object.entries(labels)){const button=document.createElement('button');button.type='button';button.textContent='+ '+label;button.onclick=()=>add(type);root.querySelector('.sd-add').append(button);}
  root.querySelector('[data-action="example"]').onclick=()=>{if(blocks.length&&!confirm('Substituir o desenho atual pelo exemplo?'))return;example();};
  setupReferences();const data=()=>{capture();return {version:1,name:title.value,blocks,references,updatedAt:new Date().toISOString()};};
  root.querySelector('[data-action="pdf"]').onclick=exportPdf;
