@@ -3844,6 +3844,8 @@
     #view-reports #allReportGrid > .report-card { animation:none; }
   }
 </style>
+<link rel="stylesheet" href="./assets/css/screen-designer.css?v=1">
+<script src="./assets/js/screen-designer.js?v=1" defer></script>
 </head>
 <body>
 
@@ -3970,6 +3972,7 @@
     <div class="nav-item" id="nav-reportsmgr" style="display:none" onclick="switchView('reportsmgr', this)">
       <span class="nav-icon">🗂</span> Gerir Relatórios
     </div>
+    <div class="nav-item" id="nav-designer" style="display:none" onclick="switchView('designer', this)"><span class="nav-icon">▦</span> Desenhar tela</div>
     <div class="nav-item" id="nav-sectors" style="display:none" onclick="switchView('sectors', this)">
       <span class="nav-icon">🏷</span> Setores
     </div>
@@ -4487,6 +4490,7 @@
       </div>
 
       <!-- VIEW: SETORES -->
+      <div class="view" id="view-designer"><div id="screenDesigner"></div></div>
       <div class="view" id="view-sectors">
         <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start">
 
@@ -5872,7 +5876,7 @@ function initPortal() {
 
   document.getElementById('adminSection').style.display = (isAdmin || canTicketPanel) ? 'block' : 'none';
 
-  ['nav-users','nav-access','nav-reportsmgr','nav-sectors','nav-publish','nav-resetdb','nav-updates'].forEach(id => {
+  ['nav-users','nav-access','nav-reportsmgr','nav-sectors','nav-publish','nav-resetdb','nav-updates','nav-designer'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = isAdmin ? 'flex' : 'none';
   });
@@ -5881,7 +5885,7 @@ function initPortal() {
   if (ticketAdminNav) ticketAdminNav.style.display = canTicketPanel ? 'flex' : 'none';
 
   if (isAdmin) {
-    const adminViews = ['view-users','view-access','view-reportsmgr','view-sectors','view-updates'];
+    const adminViews = ['view-users','view-access','view-reportsmgr','view-sectors','view-updates','view-designer'];
     adminViews.forEach(id => {
       const el = document.getElementById(id);
       if (el) el.style.removeProperty('display');
@@ -10485,6 +10489,7 @@ const viewMeta = {
   users:      { title: 'Gerenciar Usuários',    sub: 'Aprovações e controle de acesso' },
   access:     { title: 'Controle de Acesso',    sub: 'Libere e configure permissões de usuários' },
   reportsmgr: { title: 'Gerenciar Relatórios',  sub: 'Adicione, edite e remova relatórios Power BI' },
+  designer: { title: 'Desenhar tela', sub: 'Monte uma ideia de relatório com blocos simples' },
   sectors:     { title: 'Gerenciar Setores',      sub: 'Crie, edite e remova setores do portal' },
   changepass:  { title: 'Trocar Senha',           sub: 'Altere com segurança a senha da sua própria conta' },
 };
@@ -10503,7 +10508,7 @@ function switchView(viewId, navEl) {
   }
   if (viewId !== 'tickets') stopTicketFormsImport(true);
   // Proteger rotas administrativas.
-  const adminOnlyViews = ['users','access','reportsmgr','sectors','updates'];
+  const adminOnlyViews = ['users','access','reportsmgr','sectors','updates','designer'];
   if (adminOnlyViews.includes(viewId) && currentUser?.role !== 'admin' && !(viewId === 'users' && canManagePortalUsers())) {
     showToast('Acesso restrito ao administrador.', 'error');
     return;
@@ -10526,6 +10531,7 @@ function switchView(viewId, navEl) {
   }
   if (viewId !== 'updates') stopUpdateMonitor();
   if (viewId === 'changepass') prepareChangePasswordView();
+  if (viewId === 'designer') ScreenDesigner.open(currentUser);
   if (viewId === 'sectors') renderSectorsList();
   if (viewId === 'updates') startUpdateMonitor();
   if (viewId === 'tickets') renderTickets();
