@@ -1,7 +1,7 @@
 "use strict";
 window.ScreenDesigner=(()=>{
  const labels={indicador:'Indicador',grafico:'Gráfico',tabela:'Tabela',filtro:'Filtro',botao:'Botão',anotacao:'Anotação'};
- let owner=null,blocks=[],references={},root,board,status,title,resizeMode=false,boardObserver;
+ let owner=null,blocks=[],references={},root,board,status,title,boardObserver;
  const key=()=> 'portal-screen-designer-v1:'+owner;
  const message=text=>status.textContent=text;
  function preview(type){if(type==='grafico')return '<div class="sd-bars"><i style="height:40%"></i><i style="height:75%"></i><i style="height:55%"></i><i style="height:95%"></i></div>';if(type==='indicador')return '<div class="sd-number">123.456</div>';if(type==='tabela')return '<table><tr><td>Data</td><td>Descrição</td><td>Valor</td></tr><tr><td>Exemplo</td><td>Exemplo</td><td>100</td></tr></table>';if(type==='filtro')return '<div class="sd-preview-filter">Todos ▾</div>';if(type==='botao')return '<span class="sd-preview-filter">Clique aqui</span>';return '';}
@@ -11,17 +11,26 @@ window.ScreenDesigner=(()=>{
  const heading=document.createElement('input');heading.className='sd-title';heading.value=b.title;heading.setAttribute('aria-label','Título do bloco');heading.oninput=()=>b.title=heading.value;
  const notes=document.createElement('textarea');notes.className='sd-notes';notes.value=b.notes;notes.placeholder='Escreva o que deseja aqui…';notes.setAttribute('aria-label','Explicação do bloco');notes.oninput=()=>b.notes=notes.value;
  const sample=document.createElement('div');sample.className='sd-preview';sample.innerHTML=preview(b.type);el.append(handle,heading,notes,sample);board.append(el);
- el.onpointerdown=e=>{if(e.button!==0||e.target.closest('button'))return;if(!resizeMode&&e.target.closest('input,textarea'))return;
- e.preventDefault();capture();const x=e.clientX,y=e.clientY,startX=b.x,startY=b.y,startW=b.w,startH=b.h,viewport=board.parentElement,scrollX=viewport.scrollLeft;el.setPointerCapture(e.pointerId);el.classList.add('sd-dragging');
- el.onpointermove=m=>{const dx=m.clientX-x+viewport.scrollLeft-scrollX,dy=m.clientY-y;
- if(resizeMode){b.w=Math.max(160,startW+dx);b.h=Math.max(120,startH+dy);el.style.width=b.w+'px';el.style.height=b.h+'px';}
- else{b.x=Math.max(0,startX+dx);b.y=Math.max(0,startY+dy);el.style.left=b.x+'px';el.style.top=b.y+'px';}
- board.style.width=Math.max(viewport.clientWidth,b.x+el.offsetWidth+24,board.offsetWidth)+'px';board.style.minHeight=Math.max(850,b.y+el.offsetHeight+40)+'px';
- const edge=viewport.getBoundingClientRect();if(m.clientX>edge.right-35)viewport.scrollLeft+=18;else if(m.clientX<edge.left+35)viewport.scrollLeft-=18;};
+ function edgeAt(e){const r=el.getBoundingClientRect(),gap=9;return {left:e.clientX-r.left<gap,right:r.right-e.clientX<gap,top:e.clientY-r.top<gap,bottom:r.bottom-e.clientY<gap};}
+ el.addEventListener('pointermove',e=>{if(el.classList.contains('sd-dragging'))return;const t=edgeAt(e);el.style.cursor=(t.top||t.bottom)&&(t.left||t.right)?((t.top&&t.left)||(t.bottom&&t.right)?'nwse-resize':'nesw-resize'):(t.left||t.right)?'ew-resize':(t.top||t.bottom)?'ns-resize':'grab';});
+ el.onpointerdown=e=>{if(e.button!==0||e.target.closest('button'))return;
+ board.querySelectorAll('.sd-selected').forEach(x=>x.classList.remove('sd-selected'));el.classList.add('sd-selected');
+ const edge=edgeAt(e),resizing=Object.values(edge).some(Boolean);if(!resizing&&e.target.closest('input,textarea'))return;
+ e.preventDefault();capture();const x=e.clientX,y=e.clientY,startX=b.x,startY=b.y,startW=b.w,startH=b.h;el.setPointerCapture(e.pointerId);el.classList.add('sd-dragging');
+ el.onpointermove=m=>{const dx=m.clientX-x,dy=m.clientY-y,max=board.clientWidth;
+ if(resizing){let left=startX,right=startX+startW,top=startY,bottom=startY+startH;
+ if(edge.left)left=Math.max(0,Math.min(right-Math.min(160,max),startX+dx));
+ if(edge.right)right=Math.min(max,Math.max(left+Math.min(160,max),startX+startW+dx));
+ if(edge.top)top=Math.max(0,Math.min(bottom-120,startY+dy));
+ if(edge.bottom)bottom=Math.max(top+120,startY+startH+dy);
+ b.x=left;b.y=top;b.w=right-left;b.h=bottom-top;
+ }else{b.x=Math.max(0,Math.min(max-startW,startX+dx));b.y=Math.max(0,startY+dy);}
+ Object.assign(el.style,{left:b.x+'px',top:b.y+'px',width:b.w+'px',height:b.h+'px'});board.style.minHeight=Math.max(850,b.y+b.h+40)+'px';};
  const finish=()=>{el.onpointermove=null;el.classList.remove('sd-dragging');capture();};el.onpointerup=finish;el.onpointercancel=finish;};}
+ fitBoard();board.style.minHeight=Math.max(850,...blocks.map(b=>b.y+b.h+40))+'px';}
+ function fitBoard(){if(!board)return;board.style.width='100%';const max=board.clientWidth;for(const b of blocks){b.w=Math.min(b.w,max);b.x=Math.max(0,Math.min(b.x,max-b.w));const el=[...board.children].find(el=>el.dataset.id===b.id);if(el)Object.assign(el.style,{left:b.x+'px',width:b.w+'px'});}}
 
- board.style.width=Math.max(board.parentElement.clientWidth,1100,...blocks.map(b=>b.x+b.w+24))+'px';board.style.minHeight=Math.max(850,...blocks.map(b=>b.y+b.h+40))+'px';}
- function add(type){capture();blocks.push({id:crypto.randomUUID(),type,title:labels[type],notes:'',x:20+(blocks.length%3)*30,y:40+(blocks.length%8)*40,w:type==='grafico'?480:300,h:type==='grafico'?240:170});render();message('Arraste o bloco para mover. Ative Redimensionar para ajustar o tamanho por qualquer ponto.');}
+ function add(type){capture();blocks.push({id:crypto.randomUUID(),type,title:labels[type],notes:'',x:20+(blocks.length%3)*30,y:40+(blocks.length%8)*40,w:type==='grafico'?480:300,h:type==='grafico'?240:170});render();message('Arraste o bloco para mover; arraste qualquer borda ou canto para redimensionar.');}
  function example(){blocks=[{type:'filtro',title:'Ano, mês e empresa',notes:'Ao abrir, mostrar o mês atual.',x:20,y:20,w:1060,h:125},{type:'indicador',title:'Faturamento',notes:'Total do período selecionado.',x:20,y:165,w:340,h:160},{type:'indicador',title:'Clientes',notes:'Clientes distintos com compra.',x:380,y:165,w:340,h:160},{type:'indicador',title:'Preço médio',notes:'Valor vendido dividido pelo peso.',x:740,y:165,w:340,h:160},{type:'grafico',title:'Vendas por mês',notes:'Clique no mês para filtrar. Clique novamente para limpar.',x:20,y:345,w:520,h:220},{type:'grafico',title:'Vendas por vendedor',notes:'Do maior para o menor. Ao clicar, filtrar a lista.',x:560,y:345,w:520,h:220},{type:'tabela',title:'Lista de vendas',notes:'Data, cliente, vendedor, quantidade e valor.',x:20,y:585,w:1060,h:200}].map(b=>({...b,id:crypto.randomUUID()}));title.value='Exemplo — Dashboard de vendas';render();message('');}
 
  const referenceLabels={menu:'1. Caminho no Agrosys',filters:'2. Filtros do relatório'};
@@ -51,8 +60,8 @@ window.ScreenDesigner=(()=>{
   Promise.all([...doc.images].map(img=>img.decode().catch(()=>{}))).then(()=>{if(!popup.closed){popup.focus();popup.print();}});message('Escolha Salvar como PDF na janela de impressão.');
  }
 
- function open(user){if(user?.role!=='admin')return;const next=String(user.id||user.email);if(owner===next&&root?.children.length)return;owner=next;references={};root=document.getElementById('screenDesigner');root.innerHTML='<div class="sd-tools"><input id="sdName" aria-label="Nome da proposta" placeholder="Nome da sua tela"><button type="button" data-action="example">Carregar exemplo</button><button type="button" data-action="save" class="sd-primary">Salvar proposta</button><button type="button" data-action="pdf">Salvar em PDF</button><button type="button" data-action="download">Baixar arquivo</button></div><div class="sd-add" aria-label="Adicionar blocos"><button type="button" data-action="resize" aria-pressed="false">Redimensionar</button></div><p class="sd-status" role="status"></p><div class="sd-viewport"><div class="sd-board"></div></div>';
- board=root.querySelector('.sd-board');boardObserver?.disconnect();boardObserver=new ResizeObserver(()=>{board.style.width=Math.max(board.parentElement.clientWidth,1100,...blocks.map(b=>b.x+b.w+24))+'px';});boardObserver.observe(board.parentElement);resizeMode=false;const resizeButton=root.querySelector('[data-action="resize"]');resizeButton.onclick=()=>{resizeMode=!resizeMode;resizeButton.setAttribute('aria-pressed',String(resizeMode));board.classList.toggle('sd-resizing',resizeMode);message(resizeMode?'Arraste em qualquer ponto do bloco para aumentar ou diminuir. Clique em Redimensionar novamente para editar e mover.':'Arraste o bloco para mover. Clique nos textos para editar.');};status=root.querySelector('.sd-status');title=root.querySelector('#sdName');for(const [type,label] of Object.entries(labels)){const button=document.createElement('button');button.type='button';button.textContent='+ '+label;button.onclick=()=>add(type);root.querySelector('.sd-add').append(button);}
+ function open(user){if(user?.role!=='admin')return;const next=String(user.id||user.email);if(owner===next&&root?.children.length)return;owner=next;references={};root=document.getElementById('screenDesigner');root.innerHTML='<div class="sd-tools"><input id="sdName" aria-label="Nome da proposta" placeholder="Nome da sua tela"><button type="button" data-action="example">Carregar exemplo</button><button type="button" data-action="save" class="sd-primary">Salvar proposta</button><button type="button" data-action="pdf">Salvar em PDF</button><button type="button" data-action="download">Baixar arquivo</button></div><div class="sd-add" aria-label="Adicionar blocos"></div><p class="sd-status" role="status"></p><div class="sd-viewport"><div class="sd-board"></div></div>';
+ board=root.querySelector('.sd-board');boardObserver?.disconnect();boardObserver=new ResizeObserver(fitBoard);boardObserver.observe(board.parentElement);status=root.querySelector('.sd-status');title=root.querySelector('#sdName');for(const [type,label] of Object.entries(labels)){const button=document.createElement('button');button.type='button';button.textContent='+ '+label;button.onclick=()=>add(type);root.querySelector('.sd-add').append(button);}
  root.querySelector('[data-action="example"]').onclick=()=>{if(blocks.length&&!confirm('Substituir o desenho atual pelo exemplo?'))return;example();};
  setupReferences();const data=()=>{capture();return {version:1,name:title.value,blocks,references,updatedAt:new Date().toISOString()};};
  root.querySelector('[data-action="pdf"]').onclick=exportPdf;
