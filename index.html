@@ -3955,7 +3955,7 @@
     </div>
 
     <div class="sidebar-section sidebar-group-gap" data-portal-atendimento>ATENDIMENTO</div>
-    <div class="nav-item" id="nav-tickets" data-portal-atendimento onclick="switchView('tickets', this)">
+    <div class="nav-item" id="nav-tickets" onclick="openPortalTicketForm()">
       <span class="nav-icon">🎫</span> Chamados
     </div>
     <div class="nav-item" id="nav-ticketadmin" data-portal-atendimento style="display:none" onclick="switchView('ticketadmin', this)">
@@ -7383,6 +7383,14 @@ async function refreshTicketFormsManually(){
   if (generation !== ticketFormsImportGeneration || !canImportTicketForms()) return;
   if (state?.enabled) scheduleTicketFormsImport([0,5000,15000]);
   else showToast('Não foi possível verificar o formulário agora. Tente novamente.', 'warning');
+}
+
+function openPortalTicketForm() {
+  if (!currentUser || isUserManagementOnly()) return;
+  const form = document.getElementById('ticketGoogleFormsIframe');
+  const url = new URL(ticketGoogleFormsPrefillUrl(form.dataset.src));
+  url.searchParams.delete('embedded');
+  window.open(url.href, '_blank', 'noopener,noreferrer');
 }
 
 function ticketGoogleFormsPrefillUrl(baseUrl){
