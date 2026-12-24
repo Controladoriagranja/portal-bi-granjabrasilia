@@ -17,7 +17,7 @@ class AssistantTests(unittest.TestCase):
         self.app = Flask(__name__)
         mod.register_routes(self.app, lambda: self.user)
         self.client = self.app.test_client()
-        self.env = patch.dict(os.environ, {'GITHUB_MODELS_TOKEN': 'fixture-only-not-a-real-token'}, clear=True)
+        self.env = patch.dict(os.environ, {'BI_AI_PROVIDER': 'github', 'GITHUB_MODELS_TOKEN': 'fixture-only-not-a-real-token'}, clear=True)
         self.env.start()
         self.addCleanup(self.env.stop)
         self.payload = {'question': 'Como está a cond desse mês?', 'context': {
@@ -106,6 +106,40 @@ class AssistantTests(unittest.TestCase):
     def test_provider_timeout(self):
         with patch.object(mod, 'inference', side_effect=TimeoutError):
             self.assertEqual(self.post().status_code, 504)
+
+    def test_gemini_default_and_no_credential_fallback(self):
+        with patch.dict(os.environ, {'BI_AI_PROVIDER': '', 'GITHUB_MODELS_TOKEN': 'fixture-github', 'GEMINI_API_KEY': ''}):
+            status = self.client.get('/api/assistant/status').json
+            self.assertEqual(status['provider'], 'Google Gemini')
+            self.assertFalse(status['configured'])
+            self.assertIn('GEMINI_API_KEY', status['message'])
+            self.assertEqual(self.post().status_code, 503)
+
+    def test_gemini_status_and_inference_dispatch(self):
+        with patch.dict(os.environ, {'BI_AI_PROVIDER': 'gemini', 'GEMINI_API_KEY': 'fixture-gemini'}), patch.object(mod, 'inference', return_value='Análise pelo modelo') as infer:
+            status = self.client.get('/api/assistant/status').json
+            self.assertTrue(status['configured'])
+            self.assertIn('Google', status['dataNotice'])
+            self.assertNotIn('fixture-gemini', json.dumps(status))
+            response = self.post()
+            self.assertEqual(response.json['provider'], 'Google Gemini')
+            self.assertEqual(infer.call_args.kwargs['provider'], 'gemini')
+
+    def test_gemini_fixed_endpoint_and_server_key(self):
+        reply = {'choices': [{'message': {'content': 'Análise pelo Gemini'}}]}
+        with patch.object(mod, 'urlopen', return_value=io.BytesIO(json.dumps(reply).encode())) as opener:
+            mod.inference('fixture-gemini', 'gemini-3.8-flash', [{'role': 'user', 'content': 'Olá'}], provider='gemini')
+        req = opener.call_args.args[0]
+        self.assertEqual(req.full_url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions')
+        self.assertEqual(req.get_header('Authorization'), 'Bearer fixture-gemini')
+        self.assertNotIn('fixture-gemini', req.full_url)
+        self.assertEqual(json.loads(req.data)['model'], 'gemini-3.8-flash')
+
+    def test_unknown_provider_fails_closed(self):
+        with patch.dict(os.environ, {'BI_AI_PROVIDER': 'https://example.invalid'}), patch.object(mod, 'inference') as infer:
+            self.assertFalse(self.client.get('/api/assistant/status').json['configured'])
+            self.assertEqual(self.post().status_code, 503)
+            infer.assert_not_called()
 
     def test_inference_fixed_endpoint_and_server_key(self):
         reply = {'choices': [{'message': {'content': 'Resposta real do provedor simulado'}}]}

@@ -48,8 +48,8 @@ window.IndicatorChat=(()=>{
   try{
    const r=await transport('/api/assistant/status',{cache:'no-store'});
    if(id!==session||!root||!allowed())return;
-   subtitle.textContent=r.configured?'GitHub Models · teste privado':'IA ainda não conectada';
-   notice.textContent=r.configured?'Ao perguntar, os dados visíveis e a conversa são enviados ao GitHub Models para análise. Confira os números antes de decidir.':r.message;
+   subtitle.textContent=r.configured?(r.provider||'IA')+' · teste privado':'IA ainda não conectada';
+   notice.textContent=r.configured?'Ao perguntar, os dados visíveis e a conversa são enviados a '+(r.provider||'IA')+'. '+(r.dataNotice||'Confira os números antes de decidir.'):r.message;
   }catch(error){if(id===session&&root){subtitle.textContent='IA indisponível';notice.textContent=error.status===404?'A API ainda está recebendo a integração de IA. Aguarde a publicação.':error.message||'Não consegui verificar a conexão com a IA.';}}
  }
  async function send(event){
@@ -65,7 +65,7 @@ window.IndicatorChat=(()=>{
    const r=await transport('/api/assistant/chat',{method:'POST',body:JSON.stringify({question,context:data,history:turns.slice(-8)}),signal:controller.signal});
    if(id!==session||!root||!allowed())return;
    if(!r.ok||typeof r.answer!=='string'||!r.answer.trim())throw Error('O modelo não retornou uma resposta.');
-   pending.remove();message(r.answer);turns.push({role:'user',content:question},{role:'assistant',content:r.answer});turns=turns.slice(-8);subtitle.textContent='GitHub Models · conectado';
+   pending.remove();message(r.answer);turns.push({role:'user',content:question},{role:'assistant',content:r.answer});turns=turns.slice(-8);subtitle.textContent=(r.provider||'IA')+' · conectado';
   }catch(error){
    if(id!==session||!root||!allowed())return;
    pending.remove();message(error.status===404?'A API ainda não recebeu a integração de IA. Aguarde a publicação e tente novamente.':error.message||'Não foi possível consultar a IA. Tente novamente.');
