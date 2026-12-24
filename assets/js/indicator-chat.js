@@ -1,6 +1,6 @@
 "use strict";
 window.IndicatorChat=(()=>{
- let root,getUser,preview,transport,log,field,toggle,panel,notice,subtitle,busy=false,turns=[],controller,session=0;
+ let root,getUser,preview,transport,log,field,toggle,panel,notice,subtitle,busy=false,turns=[],controller,session=0,contextLimit=24000;
  const allowed=()=>{const u=getUser?.();return u?.role==='admin'&&String(u.email||'').trim().toLowerCase()==='admin@granjabrasilia.com.br'&&!preview?.();};
  const clean=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const visible=el=>!!(el.getClientRects().length)&&getComputedStyle(el).visibility!=='hidden';
@@ -48,7 +48,8 @@ window.IndicatorChat=(()=>{
   try{
    const r=await transport('/api/assistant/status',{cache:'no-store'});
    if(id!==session||!root||!allowed())return;
-   subtitle.textContent=r.configured?(r.provider||'IA')+' · teste privado':'IA ainda não conectada';
+   contextLimit=Math.min(24000,Number(r.maxContextChars)||24000);
+   subtitle.textContent=r.configured?(r.provider||'IA')+' · teste privado':window.IndicatorChatLocalConfig?'IA local aguardando':'IA ainda não conectada';
    notice.textContent=r.configured?'Ao perguntar, os dados visíveis e a conversa são enviados a '+(r.provider||'IA')+'. '+(r.dataNotice||'Confira os números antes de decidir.'):r.message;
   }catch(error){if(id===session&&root){subtitle.textContent='IA indisponível';notice.textContent=error.status===404?'A API ainda está recebendo a integração de IA. Aguarde a publicação.':error.message||'Não consegui verificar a conexão com a IA.';}}
  }
@@ -57,7 +58,7 @@ window.IndicatorChat=(()=>{
   const question=field.value.trim();if(!question)return;
   const data=context();if(data.error){message(data.error);return;}
   if(!data.tables.length){message('Não encontrei tabelas para enviar à IA. Abra um quadro ou detalhamento HTML do indicador. Gráficos externos ainda não estão conectados.');return;}
-  if(JSON.stringify(data).length>24000){message('Este recorte é grande para o teste. Selecione menos dias ou abra o acumulado mensal/detalhamento do indicador.');return;}
+  if(JSON.stringify(data).length>contextLimit){message('Este recorte é grande para o teste. Selecione menos dias ou abra o acumulado mensal/detalhamento do indicador.');return;}
   if(!transport){message('A integração com a API ainda não está disponível. Atualize o portal.');return;}
   field.value='';message(question,'user');setBusy(true);const id=session;controller=new AbortController();
   const pending=document.createElement('div');pending.className='ic-message ic-assistant';pending.textContent='Analisando os dados e a sua pergunta…';log.append(pending);log.scrollTop=log.scrollHeight;

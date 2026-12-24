@@ -3847,7 +3847,8 @@
 <link rel="stylesheet" href="./assets/css/screen-designer.css?v=797eba152cd8">
 <script src="./assets/js/screen-designer.js?v=6ed818b081c2" defer></script>
 <link rel="stylesheet" href="./assets/css/indicator-chat.css?v=6c5f45e59c32">
-<script src="./assets/js/indicator-chat.js?v=76883e1101fb" defer></script>
+<script src="./assets/js/indicator-chat-local-config.js?v=701fe8c873d3" defer></script>
+<script src="./assets/js/indicator-chat.js?v=26bfaad929ca" defer></script>
 </head>
 <body>
 
@@ -5614,6 +5615,21 @@ async function fetchJsonWithTimeout(url, options={}, timeoutMs=65000) {
   }
 }
 
+async function portalIndicatorRequest(path, options = {}) {
+  const gateway=window.IndicatorChatLocalConfig?.url;
+  if(!gateway)return portalApiRequest(path,options);
+  if(currentUser?.role!=='admin'||String(currentUser.email||'').toLowerCase()!=='admin@granjabrasilia.com.br'||portalPreviewSession)throw new Error('Teste exclusivo para o administrador autorizado.');
+  if(!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(gateway)||!['/api/assistant/status','/api/assistant/chat'].includes(path))throw new Error('Endereço do teste local inválido.');
+  const token=neonSessionToken||getPortalToken();if(!token)throw new Error('Entre novamente no portal.');
+  const generation=portalSessionGeneration,headers=new Headers(options.headers||{});
+  headers.set('Authorization','Bearer '+token);headers.set('Accept','application/json');
+  if(options.body)headers.set('Content-Type','application/json');
+  const {response,data}=await fetchJsonWithTimeout(gateway+path,{...options,headers,cache:'no-store'},path.endsWith('/chat')?120000:20000);
+  if(generation!==portalSessionGeneration)throw new Error('Sessão anterior encerrada.');
+  if(!response.ok){const error=new Error(data?.erro||'A IA local está indisponível. Confira se o teste está aberto no servidor.');error.status=response.status;throw error;}
+  return data;
+}
+
 async function portalApiRequest(path, options = {}) {
   if(portalPreviewSession&&!['GET','HEAD','OPTIONS'].includes(String(options.method||'GET').toUpperCase()))throw new Error('Esta visualização permite somente consultas. Faça alterações na sua sessão de administrador.');
   if (!neonSessionToken) neonSessionToken = getPortalToken();
@@ -5861,7 +5877,7 @@ function showScreen(id) {
 // PORTAL INIT
 // ═══════════════════════════════════════
 function initPortal() {
-  window.IndicatorChat?.mount(()=>currentUser,()=>portalPreviewSession,portalApiRequest);
+  window.IndicatorChat?.mount(()=>currentUser,()=>portalPreviewSession,portalIndicatorRequest);
   renderUserPreviewBanner();
   restoreManagementNavigation();
   document.getElementById('mnAdmin')?.querySelector('span')?.replaceChildren('Admin');

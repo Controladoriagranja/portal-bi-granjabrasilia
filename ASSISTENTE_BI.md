@@ -2,6 +2,10 @@
 
 Disponível exclusivamente para o perfil admin com e-mail `admin@granjabrasilia.com.br`. A restrição é aplicada no frontend e na API autenticada. Sessões de visualização de outro usuário são bloqueadas. O chat continua pequeno, abre ao clicar e só minimiza no botão −. A conversa não é persistida pelo portal: permanece em memória até sair/recarregar.
 
+## Piloto local ativo nesta instalação
+
+O chat está apontado para o gateway local temporário definido em `assets/js/indicator-chat-local-config.js`. A execução e as condições de memória estão documentadas em [integrations/assistant-local/README.md](integrations/assistant-local/README.md). Esse caminho não usa chave de IA nem ocupa a API central durante a geração. A configuração Gemini abaixo permanece como alternativa e não é usada automaticamente.
+
 ## Ativar Gemini no servidor
 
 1. Entre com sua conta Google em [Google AI Studio — API Keys](https://aistudio.google.com/apikey). Crie uma chave para um projeto dedicado ao teste. Essa etapa exige sua sessão Google; não há chave compartilhada/publicável para usar.
