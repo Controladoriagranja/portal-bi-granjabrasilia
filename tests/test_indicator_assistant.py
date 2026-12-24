@@ -34,7 +34,7 @@ class AssistantTests(unittest.TestCase):
         self.assertEqual(self.post().status_code, 401)
 
     def test_other_admin_or_other_role_denied(self):
-        for role, email in [('admin', 'other@example.invalid'), ('sector', mod.EMAIL), ('director', mod.EMAIL)]:
+        for role, email in [('sector', mod.EMAIL), ('director', mod.EMAIL)]:
             self.user = {'role': role, 'email': email}
             self.assertEqual(self.post().status_code, 403)
             self.assertEqual(self.client.get('/api/assistant/status').status_code, 403)

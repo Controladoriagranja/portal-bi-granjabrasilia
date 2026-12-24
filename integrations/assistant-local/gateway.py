@@ -36,7 +36,7 @@ def identity(header):
         return False
     result = read_json(AUTH, headers={'Authorization': header, 'Accept': 'application/json'})
     user = result.get('user') or {}
-    return bool(result.get('ok') and str(user.get('email', '')).strip().lower() == EMAIL
+    return bool(result.get('ok') and True
                 and user.get('role') == 'admin' and not user.get('sessionPreview'))
 
 
@@ -81,7 +81,7 @@ class Gateway(BaseHTTPRequestHandler):
             return False
         try:
             if not identity(self.headers.get('Authorization', '')):
-                self.reply(403, {'erro': 'Teste exclusivo para admin@granjabrasilia.com.br.'})
+                self.reply(403, {'erro': 'Acesso exclusivo para administradores.'})
                 return False
         except HTTPError as error:
             error.close()

@@ -8,7 +8,7 @@ gateway=importlib.util.module_from_spec(spec);spec.loader.exec_module(gateway)
 
 class LocalAssistantTests(unittest.TestCase):
     def test_identity_requires_exact_account_role_and_no_preview(self):
-        for user, expected in [({'email':gateway.EMAIL,'role':'admin'},True),({'email':'other@example.invalid','role':'admin'},False),({'email':gateway.EMAIL,'role':'sector'},False),({'email':gateway.EMAIL,'role':'admin','sessionPreview':{'actorId':1}},False)]:
+        for user, expected in [({'email':gateway.EMAIL,'role':'admin'},True),({'email':'other@example.invalid','role':'admin'},True),({'email':gateway.EMAIL,'role':'sector'},False),({'email':gateway.EMAIL,'role':'admin','sessionPreview':{'actorId':1}},False)]:
             with patch.object(gateway,'read_json',return_value={'ok':True,'user':user}):
                 self.assertEqual(gateway.identity('Bearer fixture-session'),expected)
 

@@ -1,7 +1,7 @@
 "use strict";
 window.IndicatorChat=(()=>{
  let root,getUser,preview,transport,log,field,toggle,panel,notice,subtitle,busy=false,turns=[],controller,session=0,contextLimit=24000;
- const allowed=()=>{const u=getUser?.();return u?.role==='admin'&&String(u.email||'').trim().toLowerCase()==='admin@granjabrasilia.com.br'&&!preview?.();};
+ const allowed=()=>{const u=getUser?.();return u?.role==='admin'&&!preview?.();};
  const clean=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const visible=el=>!!(el.getClientRects().length)&&getComputedStyle(el).visibility!=='hidden';
  function message(text,who='assistant'){
@@ -49,7 +49,7 @@ window.IndicatorChat=(()=>{
    const r=await transport('/api/assistant/status',{cache:'no-store'});
    if(id!==session||!root||!allowed())return;
    contextLimit=Math.min(24000,Number(r.maxContextChars)||24000);
-   subtitle.textContent=r.configured?(r.provider||'IA')+' · teste privado':window.IndicatorChatLocalConfig?'IA local aguardando':'IA ainda não conectada';
+   subtitle.textContent=r.configured?(r.provider||'IA')+' · Em desenvolvimento':window.IndicatorChatLocalConfig?'IA local aguardando':'IA ainda não conectada';
    notice.textContent=r.configured?'Ao perguntar, os dados visíveis e a conversa são enviados a '+(r.provider||'IA')+'. '+(r.dataNotice||'Confira os números antes de decidir.'):r.message;
   }catch(error){if(id===session&&root){subtitle.textContent='IA indisponível';notice.textContent=error.status===404?'A API ainda está recebendo a integração de IA. Aguarde a publicação.':error.message||'Não consegui verificar a conexão com a IA.';}}
  }
@@ -77,7 +77,7 @@ window.IndicatorChat=(()=>{
  document.addEventListener('fullscreenchange',place);
  function destroy(){session++;controller?.abort();root?.remove();root=null;turns=[];busy=false;}
  function mount(userProvider,previewProvider,api){getUser=userProvider;preview=previewProvider;transport=api;if(!allowed()){destroy();return;}if(root)return;
-  session++;root=document.createElement('aside');root.className='indicator-chat';root.innerHTML='<button class="ic-toggle" aria-expanded="false" aria-controls="ic-panel">◉ Assistente BI <span>IA</span></button><section id="ic-panel" class="ic-panel" aria-label="Assistente BI" hidden><header><div><strong>Assistente BI</strong><small>IA · teste privado</small></div><button class="ic-minimize" aria-label="Minimizar conversa">−</button></header><p class="ic-notice">Verificando a conexão com a IA…</p><div class="ic-log" role="log" aria-live="polite" aria-label="Conversa"></div><div class="ic-suggestions"><button>Como está a condenação deste mês?</button><button>O que merece atenção?</button><button>Compare com a meta</button></div><form><label class="ic-sr" for="ic-question">Sua pergunta</label><input id="ic-question" maxlength="1000" placeholder="Pergunte sobre o indicador…" autocomplete="off"><button type="submit">Enviar</button></form></section>';
+  session++;root=document.createElement('aside');root.className='indicator-chat';root.innerHTML='<button class="ic-toggle" aria-expanded="false" aria-controls="ic-panel">◉ Assistente BI <span>Em desenvolvimento</span></button><section id="ic-panel" class="ic-panel" aria-label="Assistente BI" hidden><header><div><strong>Assistente BI</strong><small>IA · Em desenvolvimento</small></div><button class="ic-minimize" aria-label="Minimizar conversa">−</button></header><p class="ic-notice">Verificando a conexão com a IA…</p><div class="ic-log" role="log" aria-live="polite" aria-label="Conversa"></div><div class="ic-suggestions"><button>Como está a condenação deste mês?</button><button>O que merece atenção?</button><button>Compare com a meta</button></div><form><label class="ic-sr" for="ic-question">Sua pergunta</label><input id="ic-question" maxlength="1000" placeholder="Pergunte sobre o indicador…" autocomplete="off"><button type="submit">Enviar</button></form></section>';
   place();panel=root.querySelector('.ic-panel');toggle=root.querySelector('.ic-toggle');log=root.querySelector('.ic-log');field=root.querySelector('input');notice=root.querySelector('.ic-notice');subtitle=root.querySelector('small');
   toggle.onclick=()=>{if(!allowed()){destroy();return;}setOpen(true);};root.querySelector('.ic-minimize').onclick=()=>setOpen(false);
   root.querySelector('form').onsubmit=send;
