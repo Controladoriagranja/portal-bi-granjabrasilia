@@ -3846,6 +3846,8 @@
 </style>
 <link rel="stylesheet" href="./assets/css/screen-designer.css?v=797eba152cd8">
 <script src="./assets/js/screen-designer.js?v=6ed818b081c2" defer></script>
+<link rel="stylesheet" href="./assets/css/indicator-chat.css?v=6c5f45e59c32">
+<script src="./assets/js/indicator-chat.js?v=2f1e13b998bc" defer></script>
 </head>
 <body>
 
@@ -5753,6 +5755,7 @@ async function handleLogin(button=null) {
 }
 
 async function logout() {
+  window.IndicatorChat?.destroy();
   const token = neonSessionToken || getPortalToken();
   currentUser = null;
   clearPortalToken();
@@ -5847,6 +5850,7 @@ async function setLoginAccessRequest(open) {
 }
 
 function showScreen(id) {
+  if(id !== 'portal') window.IndicatorChat?.destroy();
   resetLoginAccessRequest();
   if (id !== 'portal') { stopUpdateMonitor(); stopCentralTicketSync(); stopTicketFormsImport(true); }
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -5857,6 +5861,7 @@ function showScreen(id) {
 // PORTAL INIT
 // ═══════════════════════════════════════
 function initPortal() {
+  window.IndicatorChat?.mount(()=>currentUser,()=>portalPreviewSession);
   renderUserPreviewBanner();
   restoreManagementNavigation();
   document.getElementById('mnAdmin')?.querySelector('span')?.replaceChildren('Admin');
