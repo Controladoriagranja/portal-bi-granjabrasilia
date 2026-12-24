@@ -43,34 +43,14 @@ window.IndicatorChat=(()=>{
  }
  function setBusy(state){busy=state;root?.querySelectorAll('form button,.ic-suggestions button').forEach(b=>b.disabled=state);panel?.setAttribute('aria-busy',String(state));}
  async function checkStatus(){
-  const id=session;
-  if(!transport){notice.textContent='Integração com a API não disponível. Atualize o portal.';return;}
-  try{
-   const r=await transport('/api/assistant/status',{cache:'no-store'});
-   if(id!==session||!root||!allowed())return;
-   contextLimit=Math.min(24000,Number(r.maxContextChars)||24000);
-   subtitle.textContent=r.configured?(r.provider||'IA')+' · Em desenvolvimento':window.IndicatorChatLocalConfig?'IA local aguardando':'IA ainda não conectada';
-   notice.textContent=r.configured?'Ao perguntar, os dados visíveis e a conversa são enviados a '+(r.provider||'IA')+'. '+(r.dataNotice||'Confira os números antes de decidir.'):r.message;
-  }catch(error){if(id===session&&root){subtitle.textContent='IA indisponível';notice.textContent=error.status===404?'A API ainda está recebendo a integração de IA. Aguarde a publicação.':error.message||'Não consegui verificar a conexão com a IA.';}}
+  subtitle.textContent='Versão experimental';
+  notice.textContent='O Assistente BI está em desenvolvimento e ainda não realiza análises. Nenhum dado será enviado.';
  }
  async function send(event){
-  event.preventDefault();if(!allowed()){destroy();return;}if(busy)return;
+  event.preventDefault();if(!allowed()){destroy();return;}
   const question=field.value.trim();if(!question)return;
-  const data=context();if(data.error){message(data.error);return;}
-  if(!data.tables.length){message('Não encontrei tabelas para enviar à IA. Abra um quadro ou detalhamento HTML do indicador. Gráficos externos ainda não estão conectados.');return;}
-  if(JSON.stringify(data).length>contextLimit){message('Este recorte é grande para o teste. Selecione menos dias ou abra o acumulado mensal/detalhamento do indicador.');return;}
-  if(!transport){message('A integração com a API ainda não está disponível. Atualize o portal.');return;}
-  field.value='';message(question,'user');setBusy(true);const id=session;controller=new AbortController();
-  const pending=document.createElement('div');pending.className='ic-message ic-assistant';pending.textContent='Analisando os dados e a sua pergunta…';log.append(pending);log.scrollTop=log.scrollHeight;
-  try{
-   const r=await transport('/api/assistant/chat',{method:'POST',body:JSON.stringify({question,context:data,history:turns.slice(-8)}),signal:controller.signal});
-   if(id!==session||!root||!allowed())return;
-   if(!r.ok||typeof r.answer!=='string'||!r.answer.trim())throw Error('O modelo não retornou uma resposta.');
-   pending.remove();message(r.answer);turns.push({role:'user',content:question},{role:'assistant',content:r.answer});turns=turns.slice(-8);subtitle.textContent=(r.provider||'IA')+' · conectado';
-  }catch(error){
-   if(id!==session||!root||!allowed())return;
-   pending.remove();message(error.status===404?'A API ainda não recebeu a integração de IA. Aguarde a publicação e tente novamente.':error.message||'Não foi possível consultar a IA. Tente novamente.');
-  }finally{if(id===session&&root){setBusy(false);field.focus();}}
+  field.value='';message(question,'user');
+  message('O Assistente BI está em desenvolvimento. Em breve, você poderá consultar e analisar os indicadores por aqui. A funcionalidade ainda não está disponível.');
  }
  function setOpen(open){panel.hidden=!open;toggle.hidden=open;toggle.setAttribute('aria-expanded',String(open));if(open){field.focus();checkStatus();}else toggle.focus();}
  function place(){if(root)(document.fullscreenElement||document.body).append(root);}
@@ -82,7 +62,7 @@ window.IndicatorChat=(()=>{
   toggle.onclick=()=>{if(!allowed()){destroy();return;}setOpen(true);};root.querySelector('.ic-minimize').onclick=()=>setOpen(false);
   root.querySelector('form').onsubmit=send;
   root.querySelectorAll('.ic-suggestions button').forEach(b=>b.onclick=()=>{field.value=b.textContent;root.querySelector('form').requestSubmit();});
-  message('Faça uma pergunta sobre o indicador aberto. Quando a IA estiver conectada, analisará os dados enviados da tela e manterá o contexto desta conversa. Se faltar informação, ela deverá indicar o que precisa ser consultado.');
+  message('Bem-vindo ao Assistente BI! Esta funcionalidade está em desenvolvimento e ainda não está disponível para análises.');
  }
  return {mount,destroy};
 })();
