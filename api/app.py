@@ -1,3 +1,4 @@
+import indicator_assistant
 import user_preview
 from commercial_access import normalize_commercial_access, effective_commercial_access
 from zootecnico_access import (register_routes as register_zootecnico_routes,
@@ -2899,6 +2900,7 @@ def _usuario_e_admin(usuario):
 
 
 user_preview.register_routes(app, engine, _usuario_autenticado, _auth_serializer, log)
+indicator_assistant.register_routes(app, _usuario_autenticado)
 
 register_zootecnico_routes(app, engine, _usuario_autenticado, _usuario_e_admin)
 user_management.register_routes(app, engine, _usuario_autenticado, carregar_portal_data_neon)

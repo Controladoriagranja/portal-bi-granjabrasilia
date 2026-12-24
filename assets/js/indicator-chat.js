@@ -1,6 +1,6 @@
 "use strict";
 window.IndicatorChat=(()=>{
- let root,getUser,preview,log,field,toggle,panel;
+ let root,getUser,preview,transport,log,field,toggle,panel,notice,subtitle,busy=false,turns=[],controller,session=0;
  const allowed=()=>{const u=getUser?.();return u?.role==='admin'&&String(u.email||'').trim().toLowerCase()==='admin@granjabrasilia.com.br'&&!preview?.();};
  const clean=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const visible=el=>!!(el.getClientRects().length)&&getComputedStyle(el).visibility!=='hidden';
@@ -15,6 +15,7 @@ window.IndicatorChat=(()=>{
    catch{return {error:'Não consigo ler este relatório externo. O teste funciona com os relatórios HTML do portal.'};}
   }else return {error:'Abra um relatório no portal primeiro. Depois pergunte sobre os números que estiverem visíveis.'};
   const dialogs=[...doc.querySelectorAll('dialog[open]')].filter(visible),scope=dialogs.at(-1)||doc.body;
+  if([...doc.querySelectorAll('[role="status"],#estadoConsulta')].some(el=>visible(el)&&/aplicando filtros|carregando relatorio/.test(clean(el.textContent))))return {error:'O relatório ainda está aplicando os filtros. Aguarde terminar para analisar os dados atualizados.'};
   const title=scope.querySelector('h1,h2')?.textContent?.trim()||doc.title;
   const filters=[...scope.querySelectorAll('select')].filter(s=>visible(s)||!!s.pcpMulti&&visible(s.closest('label')||s.parentElement)).slice(0,16).map(s=>{
    const values=s.pcpMulti?[...s.options].filter(o=>String(s.value).split(',').includes(o.value)).map(o=>o.textContent):[...s.selectedOptions].map(o=>o.textContent);
@@ -23,9 +24,10 @@ window.IndicatorChat=(()=>{
   const tables=[...scope.querySelectorAll('table')].filter(visible).slice(0,4).map(t=>({
    title:t.closest('article,section')?.querySelector('h2,h3')?.textContent||title,
    heads:headers(t),
+   truncated:t.querySelectorAll('tbody tr').length>80,
    rows:[...t.querySelectorAll('tbody tr')].slice(0,80).map(tr=>[...tr.cells].map(x=>x.textContent.trim()))
   })).filter(t=>t.heads.length&&t.rows.length);
-  return {title,filters:[...new Set(filters)],tables};
+  return {title,filters:[...new Set(filters)],tables,source:'Tabelas HTML visíveis no relatório e filtros selecionados. Valores arredondados; não representam consulta direta ao banco.'};
  }
  function headers(table){
   const grid=[];
@@ -39,69 +41,47 @@ window.IndicatorChat=(()=>{
   const width=Math.max(0,...grid.map(r=>r.length));
   return Array.from({length:width},(_,i)=>[...new Set(grid.map(r=>r[i]).filter(Boolean))].join(' · '));
  }
- function indicatorAnswer(c,q){
-  const patterns=[[/\bcond\b|condena/,/cond.*quilos|condena/],[/rendimento/,/rendimento/],[/parada/,/paradas/],[/bloqueio/,/bloqueio/],[/aderencia/,/aderencia/],[/devolu/,/devolu/],[/carregamento/,/tempo de carregamento/]];
-  const match=patterns.find(([question])=>question.test(q));if(!match)return null;
-  const candidates=c.tables.filter(t=>t.rows.some(r=>match[1].test(clean(r[0]))));
-  if(!candidates.length)return null;
-  const monthly=!/\bdia\b|diario|ontem/.test(q),t=(monthly?candidates.find(t=>/acumulado mensal/.test(clean(t.title))):candidates.find(t=>/por dia/.test(clean(t.title))))||candidates[0];
-  const rows=t.rows.filter(r=>match[1].test(clean(r[0])));
-  let text=t.title+' — '+(monthly?'período selecionado':'dias exibidos')+'\n';
-  for(const row of rows.slice(0,3)){
-   const targetIndex=t.heads.findIndex(h=>/meta|cirurgico/.test(clean(h))),target=targetIndex>=0?value(row[targetIndex]):null;
-   let entries=row.map((v,i)=>({v,i,h:t.heads[i]||'',number:value(v)})).filter(x=>x.i!==0&&x.i!==targetIndex&&x.number!=null);
-   if(/real|\bra\b/.test(q))entries=entries.filter(x=>/real|\bra\b/.test(clean(x.h)));
-   else if(/ave nova|\ban\b/.test(q))entries=entries.filter(x=>/ave nova|\ban\b/.test(clean(x.h)));
-   if(/1.*turno/.test(q))entries=entries.filter(x=>/1.*turno|1.*an/.test(clean(x.h)));
-   if(/2.*turno/.test(q))entries=entries.filter(x=>/2.*turno|2.*an/.test(clean(x.h)));
-   text+='\n'+row[0]+'\n';
-   if(targetIndex>=0)text+='Meta / referência: '+row[targetIndex]+'\n';
-   if(!entries.length){text+='Sem valor disponível para a unidade ou turno solicitado neste recorte.\n';continue;}
-   text+=entries.slice(-16).map(x=>{
-    let comparison='';
-    if(match===patterns[0]&&target!=null&&String(x.v).includes('%')){const diff=x.number-target;comparison=' — '+(diff>0?'acima':diff<0?'abaixo':'na meta')+(diff!==0?' da meta em '+Math.abs(diff).toLocaleString('pt-BR',{maximumFractionDigits:2})+' p.p.':'');}
-    return x.h+': '+x.v+comparison;
-   }).join('\n')+'\n';
-  }
-  text+='\nFonte: '+c.title+' · '+t.title+'. Valores arredondados da tabela e filtros atuais.';
-  if(/por que|porque|motivo|causa/.test(q))text+='\nA tabela mostra o resultado, mas não comprova a causa operacional. Abra o detalhamento de condenações para avaliar grupos e tipos.';
-  return text;
+ function setBusy(state){busy=state;root?.querySelectorAll('form button,.ic-suggestions button').forEach(b=>b.disabled=state);panel?.setAttribute('aria-busy',String(state));}
+ async function checkStatus(){
+  const id=session;
+  if(!transport){notice.textContent='Integração com a API não disponível. Atualize o portal.';return;}
+  try{
+   const r=await transport('/api/assistant/status',{cache:'no-store'});
+   if(id!==session||!root||!allowed())return;
+   subtitle.textContent=r.configured?'GitHub Models · teste privado':'IA ainda não conectada';
+   notice.textContent=r.configured?'Ao perguntar, os dados visíveis e a conversa são enviados ao GitHub Models para análise. Confira os números antes de decidir.':r.message;
+  }catch(error){if(id===session&&root){subtitle.textContent='IA indisponível';notice.textContent=error.status===404?'A API ainda está recebendo a integração de IA. Aguarde a publicação.':error.message||'Não consegui verificar a conexão com a IA.';}}
  }
- function value(s){const text=String(s||'').replace(/R\$|kg|%|\s/g,'');if(!/^\(?-?[\d.,]+\)?$/.test(text))return null;const v=Number(text.replace(/\./g,'').replace(',','.').replace(/[()]/g,''));return Number.isFinite(v)?(text.startsWith('(')?-v:v):null;}
- function answer(question){
-  const c=context();if(c.error)return c.error;
-  const q=clean(question),tables=c.tables;
-  if(/aplicando filtros|carregando relatorio/.test(clean(document.getElementById('reportIframe')?.contentDocument?.body?.innerText?.slice(0,1800))))return 'O relatório ainda está aplicando os filtros. Aguarde o carregamento terminar e envie a pergunta novamente para eu analisar os valores atualizados.';
-  if(!tables.length)return 'Não encontrei uma tabela visível para analisar nesta tela. Abra o detalhamento de um indicador. Gráficos e relatórios Power BI ainda não estão conectados a este teste.';
-  const indicator=indicatorAnswer(c,q);if(indicator&&!/calculo|formula|como calcula/.test(q))return indicator;
-  let t=tables.find(t=>/composicao/.test(clean(t.title))&&/parcial|total|composicao/.test(q))||tables[0];
-  const total=t.rows.find(r=>/^total$/.test(clean(r[0]))),periods=t.heads.map((h,i)=>({h,i})).filter(x=>/^\d{2}\/\d{4}$/.test(x.h));
-  let text='Tela: '+c.title+'\n'+(c.filters.length?'Filtros: '+c.filters.join(' · ')+'\n':'');
-  if(/filtro|periodo selecionado/.test(q))return text+'\nUso somente os números visíveis desse recorte.';
-  if(/calculo|formula|como calcula/.test(q))return text+'\nNas tabelas de condenações: percentual = peso condenado ÷ peso vivo × 100. Acumulado = soma do peso condenado ÷ soma do peso vivo × 100; não é a média simples dos percentuais. Participação = peso condenado do grupo ou tipo ÷ peso condenado total × 100. Em outros indicadores, preciso da regra de cálculo cadastrada para confirmar.';
-  const lines=[];
-  if(total)lines.push('Resultado geral: '+total.slice(1).map((v,i)=>t.heads[i+1]+': '+v).join(' · '));
-  if(/parcial|composicao/.test(q)){for(const row of t.rows.filter(r=>!/total/i.test(r[0])||r[0]==='Total'))lines.push(row[0]+': '+row.slice(1).map((v,i)=>t.heads[i+1]+': '+v).join(' · '));}
-  else {
-   const acc=t.heads.findIndex(h=>/acumulado/i.test(h)),metric=acc>=0?acc:periods.at(-1)?.i;
-   if(metric!=null&&metric>=0){const ranked=t.rows.filter(r=>!/^total$/i.test(r[0])).map(r=>({r,v:value(r[metric])})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v);const items=/menor/.test(q)?ranked.slice(-3).reverse():ranked.slice(0,3);if(items.length)lines.push((/menor/.test(q)?'Menores':'Maiores')+' resultados em '+t.heads[metric]+':\n'+items.map(x=>x.r[0]+': '+x.r[metric]).join('\n'));}
-   if(periods.length>1&&total){const first=periods[0],last=periods.at(-1),a=value(total[first.i]),b=value(total[last.i]);if(a!=null&&b!=null)lines.push('Comparação do total: '+first.h+' = '+total[first.i]+'; '+last.h+' = '+total[last.i]+'. Variação: '+(b-a).toLocaleString('pt-BR',{maximumFractionDigits:2})+(String(total[last.i]).includes('%')?' pontos percentuais.':' na unidade exibida.'));}
-  }
-  if(/por que|porque|causa|acontecendo|motivo/.test(q))lines.push('Esses números mostram onde o resultado se concentra, mas não comprovam a causa operacional. Para explicar o motivo, precisamos conferir os registros e o contexto da operação.');
-  if(!/como|esta|mes|resum|analis|maior|menor|compar|vari|aument|cai|parcial|total|composicao|por que|porque|causa|acontecendo|motivo|resultado/.test(q))return text+'\nNeste teste posso resumir a tabela, comparar os meses visíveis, apontar maiores e menores resultados e explicar as fórmulas de condenações. Experimente uma das perguntas sugeridas.';
-  return text+'\n'+(lines.join('\n\n')||'Não há valores numéricos suficientes neste recorte.')+'\n\nFonte: tabela visível, com valores arredondados. Análise automática de teste; sem IA externa.';
+ async function send(event){
+  event.preventDefault();if(!allowed()){destroy();return;}if(busy)return;
+  const question=field.value.trim();if(!question)return;
+  const data=context();if(data.error){message(data.error);return;}
+  if(!data.tables.length){message('Não encontrei tabelas para enviar à IA. Abra um quadro ou detalhamento HTML do indicador. Gráficos externos ainda não estão conectados.');return;}
+  if(JSON.stringify(data).length>24000){message('Este recorte é grande para o teste. Selecione menos dias ou abra o acumulado mensal/detalhamento do indicador.');return;}
+  if(!transport){message('A integração com a API ainda não está disponível. Atualize o portal.');return;}
+  field.value='';message(question,'user');setBusy(true);const id=session;controller=new AbortController();
+  const pending=document.createElement('div');pending.className='ic-message ic-assistant';pending.textContent='Analisando os dados e a sua pergunta…';log.append(pending);log.scrollTop=log.scrollHeight;
+  try{
+   const r=await transport('/api/assistant/chat',{method:'POST',body:JSON.stringify({question,context:data,history:turns.slice(-8)}),signal:controller.signal});
+   if(id!==session||!root||!allowed())return;
+   if(!r.ok||typeof r.answer!=='string'||!r.answer.trim())throw Error('O modelo não retornou uma resposta.');
+   pending.remove();message(r.answer);turns.push({role:'user',content:question},{role:'assistant',content:r.answer});turns=turns.slice(-8);subtitle.textContent='GitHub Models · conectado';
+  }catch(error){
+   if(id!==session||!root||!allowed())return;
+   pending.remove();message(error.status===404?'A API ainda não recebeu a integração de IA. Aguarde a publicação e tente novamente.':error.message||'Não foi possível consultar a IA. Tente novamente.');
+  }finally{if(id===session&&root){setBusy(false);field.focus();}}
  }
- function setOpen(open){panel.hidden=!open;toggle.hidden=open;toggle.setAttribute('aria-expanded',String(open));if(open)field.focus();else toggle.focus();}
+ function setOpen(open){panel.hidden=!open;toggle.hidden=open;toggle.setAttribute('aria-expanded',String(open));if(open){field.focus();checkStatus();}else toggle.focus();}
  function place(){if(root)(document.fullscreenElement||document.body).append(root);}
  document.addEventListener('fullscreenchange',place);
- function destroy(){root?.remove();root=null;}
- function mount(userProvider,previewProvider){getUser=userProvider;preview=previewProvider;if(!allowed()){destroy();return;}if(root)return;
-  root=document.createElement('aside');root.className='indicator-chat';root.innerHTML='<button class="ic-toggle" aria-expanded="false" aria-controls="ic-panel">◉ Assistente BI <span>Teste</span></button><section id="ic-panel" class="ic-panel" aria-label="Assistente BI" hidden><header><div><strong>Assistente BI</strong><small>Análise automática · teste privado</small></div><button class="ic-minimize" aria-label="Minimizar conversa">−</button></header><p class="ic-notice">Analiso tabelas visíveis. Sem IA externa. A conversa fica apenas nesta sessão.</p><div class="ic-log" role="log" aria-live="polite" aria-label="Conversa"></div><div class="ic-suggestions"><button>Resuma os resultados</button><button>Compare os meses</button><button>Qual o maior resultado?</button></div><form><label class="ic-sr" for="ic-question">Sua pergunta</label><input id="ic-question" maxlength="600" placeholder="Pergunte sobre o indicador…" autocomplete="off"><button type="submit">Enviar</button></form></section>';
-  place();panel=root.querySelector('.ic-panel');toggle=root.querySelector('.ic-toggle');log=root.querySelector('.ic-log');field=root.querySelector('input');
+ function destroy(){session++;controller?.abort();root?.remove();root=null;turns=[];busy=false;}
+ function mount(userProvider,previewProvider,api){getUser=userProvider;preview=previewProvider;transport=api;if(!allowed()){destroy();return;}if(root)return;
+  session++;root=document.createElement('aside');root.className='indicator-chat';root.innerHTML='<button class="ic-toggle" aria-expanded="false" aria-controls="ic-panel">◉ Assistente BI <span>IA</span></button><section id="ic-panel" class="ic-panel" aria-label="Assistente BI" hidden><header><div><strong>Assistente BI</strong><small>IA · teste privado</small></div><button class="ic-minimize" aria-label="Minimizar conversa">−</button></header><p class="ic-notice">Verificando a conexão com a IA…</p><div class="ic-log" role="log" aria-live="polite" aria-label="Conversa"></div><div class="ic-suggestions"><button>Como está a condenação deste mês?</button><button>O que merece atenção?</button><button>Compare com a meta</button></div><form><label class="ic-sr" for="ic-question">Sua pergunta</label><input id="ic-question" maxlength="1000" placeholder="Pergunte sobre o indicador…" autocomplete="off"><button type="submit">Enviar</button></form></section>';
+  place();panel=root.querySelector('.ic-panel');toggle=root.querySelector('.ic-toggle');log=root.querySelector('.ic-log');field=root.querySelector('input');notice=root.querySelector('.ic-notice');subtitle=root.querySelector('small');
   toggle.onclick=()=>{if(!allowed()){destroy();return;}setOpen(true);};root.querySelector('.ic-minimize').onclick=()=>setOpen(false);
-  root.querySelector('form').onsubmit=e=>{e.preventDefault();if(!allowed()){destroy();return;}const q=field.value.trim();if(!q)return;field.value='';message(q,'user');try{message(answer(q));}catch{message('Não consegui ler os dados desta tela. Abra o detalhamento de uma tabela e tente novamente.');}};
+  root.querySelector('form').onsubmit=send;
   root.querySelectorAll('.ic-suggestions button').forEach(b=>b.onclick=()=>{field.value=b.textContent;root.querySelector('form').requestSubmit();});
-  message('Olá! Abra um relatório e pergunte sobre a tabela visível. Posso resumir os resultados, comparar meses e destacar os maiores valores. Este é um teste de análise automática, sem IA externa.');
+  message('Faça uma pergunta sobre o indicador aberto. Quando a IA estiver conectada, analisará os dados enviados da tela e manterá o contexto desta conversa. Se faltar informação, ela deverá indicar o que precisa ser consultado.');
  }
  return {mount,destroy};
 })();

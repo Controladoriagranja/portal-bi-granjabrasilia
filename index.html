@@ -3847,7 +3847,7 @@
 <link rel="stylesheet" href="./assets/css/screen-designer.css?v=797eba152cd8">
 <script src="./assets/js/screen-designer.js?v=6ed818b081c2" defer></script>
 <link rel="stylesheet" href="./assets/css/indicator-chat.css?v=6c5f45e59c32">
-<script src="./assets/js/indicator-chat.js?v=d1269a6e415e" defer></script>
+<script src="./assets/js/indicator-chat.js?v=c39acb2a1135" defer></script>
 </head>
 <body>
 
@@ -5861,7 +5861,7 @@ function showScreen(id) {
 // PORTAL INIT
 // ═══════════════════════════════════════
 function initPortal() {
-  window.IndicatorChat?.mount(()=>currentUser,()=>portalPreviewSession);
+  window.IndicatorChat?.mount(()=>currentUser,()=>portalPreviewSession,portalApiRequest);
   renderUserPreviewBanner();
   restoreManagementNavigation();
   document.getElementById('mnAdmin')?.querySelector('span')?.replaceChildren('Admin');
