@@ -5877,7 +5877,7 @@ function showScreen(id) {
 // PORTAL INIT
 // ═══════════════════════════════════════
 function initPortal() {
-  window.IndicatorChat?.mount(()=>currentUser,()=>portalPreviewSession,portalIndicatorRequest);
+  window.IndicatorChat?.destroy(); // Assistente oculto temporariamente por solicitacao do usuario.
   renderUserPreviewBanner();
   restoreManagementNavigation();
   document.getElementById('mnAdmin')?.querySelector('span')?.replaceChildren('Admin');
