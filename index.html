@@ -6440,7 +6440,7 @@ function configureReportDownloads(iframe, reportUrl) {
   try {
     const url = new URL(reportUrl, location.href);
     allowed = url.origin === 'https://controladoriagranja.github.io'
-      && (url.pathname === '/bi-Suprimentos' || url.pathname.startsWith('/bi-Suprimentos/'));
+      && ['/bi-Suprimentos', '/bi-Logistica/conferencia-fretes', '/portal-bi-granjabrasilia/controladoria'].some(path => url.pathname === path || url.pathname.startsWith(path + '/'));
   } catch (_) {}
   iframe.sandbox.toggle('allow-downloads', allowed);
 }
