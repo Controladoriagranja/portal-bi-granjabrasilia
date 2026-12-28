@@ -18,3 +18,9 @@ tbody tr.agrosys-azul>td{background:#DBE5F1;color:#211b1d}
 .erp-status{font-weight:600}.erp-status+small{min-width:115px;max-width:175px;color:inherit;opacity:.8}
 [data-theme=dark] tbody tr.agrosys-amarelo>td{background:#514823;color:#fff5cb}
 [data-theme=dark] tbody tr.agrosys-azul>td{background:#253e58;color:#e0efff}
+
+/* A lista acompanha a rolagem da pagina; todas as paginas do filtro sao carregadas. */
+.panel #table{max-height:none;overflow-x:auto}
+.panel-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+#exportExcel{font-weight:600;white-space:nowrap}#exportExcel:disabled{opacity:.65;cursor:progress}
+@media(max-width:700px){.panel>header{flex-wrap:wrap}.panel-actions{width:100%;justify-content:flex-end}}
