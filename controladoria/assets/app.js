@@ -24,8 +24,19 @@ async function exportExcel(){
  const params={...filters,inicio:$('inicio').value,fim:$('fim').value,ordenar:sort,desc,exportar:true};
  button.disabled=true;button.textContent='Exportando…';$('error').hidden=true;
  try{
-  const blob=await SuprimentosApi.download('fretes',params),url=URL.createObjectURL(blob),link=document.createElement('a');
-  link.href=url;link.download='Conferencia_Fretes_'+(params.inicio||'inicio')+'_a_'+(params.fim||'hoje')+'.xlsx';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  const blob=await SuprimentosApi.download('fretes',params);
+  const filename='Conferencia_Fretes_'+(params.inicio||'inicio')+'_a_'+(params.fim||'hoje')+'.xlsx';
+  if(window.parent!==window){
+   const buffer=await blob.arrayBuffer(),id='fretes-'+Date.now()+'-'+Math.random().toString(16).slice(2);
+   await new Promise((resolve,reject)=>{
+    const origin=new URL(SUPRIMENTOS_CONFIG.portalUrl).origin;
+    const receive=e=>{if(e.source===window.parent&&e.origin===origin&&e.data?.type==='bi:excel-saved'&&e.data.id===id){clearTimeout(timer);window.removeEventListener('message',receive);resolve();}};
+    const timer=setTimeout(()=>{window.removeEventListener('message',receive);reject(new Error('O portal não confirmou o download. Reabra o portal e tente novamente.'));},10000);
+    window.addEventListener('message',receive);window.parent.postMessage({type:'bi:excel-download',id,filename,buffer},origin,[buffer]);
+   });
+  }else{
+   const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
  }catch(error){$('error').hidden=false;$('error').textContent='Não foi possível exportar o Excel. '+error.message;}
  finally{exporting=false;button.disabled=false;button.textContent=label;}
 }
