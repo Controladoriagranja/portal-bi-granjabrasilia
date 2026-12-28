@@ -9,3 +9,12 @@
 .panel[aria-busy=true]{cursor:progress}#results{min-height:18px}
 @media(max-width:1100px){.filter-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:600px){.shell{padding:12px 10px}.heading{gap:10px}.page-header{gap:10px;align-items:flex-start}h1{font-size:19px}.eyebrow{font-size:9px}.toolbar{gap:8px}.updated{padding-right:0;border:0;max-width:115px}.updated strong{font-size:11px}.menu-button{width:40px;height:40px;font-size:21px}.filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.filter-grid .search{grid-column:1/-1}.filter-header{margin-bottom:12px}.filters .options{min-width:220px;max-width:calc(100vw - 46px)}#statusPicker .options,#carrierPicker .options{left:auto;right:0}.kpi{padding:14px}.kpi strong{font-size:24px}.kpi[aria-pressed=true]{padding:13px}}@media(max-width:360px){.filter-grid{grid-template-columns:minmax(0,1fr)}.toolbar{flex-direction:column-reverse;align-items:flex-end}.heading{align-items:flex-start}h1{max-width:170px}.options{left:0!important;right:auto!important}}
 [data-theme=dark] .filter-grid input,[data-theme=dark] .picker>summary{background:var(--stripe)}
+
+/* Cores provenientes do HTML oficial do Agrosys; nunca inferidas a partir de PL/LB/AG/PG. */
+tbody tr.agrosys-amarelo>td{background:#FFFFCE;color:#211b1d}
+tbody tr.agrosys-azul>td{background:#DBE5F1;color:#211b1d}
+.badge.release-pending{background:#eee7f6;color:#65417e}
+.badge.payment{background:#d6e9fa;color:#194a78}
+.erp-status{font-weight:600}.erp-status+small{min-width:115px;max-width:175px;color:inherit;opacity:.8}
+[data-theme=dark] tbody tr.agrosys-amarelo>td{background:#514823;color:#fff5cb}
+[data-theme=dark] tbody tr.agrosys-azul>td{background:#253e58;color:#e0efff}
