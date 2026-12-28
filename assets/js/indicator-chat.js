@@ -1,7 +1,8 @@
 "use strict";
 window.IndicatorChat=(()=>{
  let root,getUser,preview,transport,log,field,toggle,panel,notice,subtitle,busy=false,turns=[],controller,session=0,contextLimit=24000;
- const allowed=()=>{const u=getUser?.();return u?.role==='admin'&&!preview?.();};
+ const enabled=false; // Oculto para todos os administradores, em todos os relatorios.
+ const allowed=()=>{const u=getUser?.();return enabled&&u?.role==='admin'&&!preview?.();};
  const clean=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const visible=el=>!!(el.getClientRects().length)&&getComputedStyle(el).visibility!=='hidden';
  function message(text,who='assistant'){
